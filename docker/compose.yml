@@ -1,0 +1,40 @@
+
+name: checkkanri
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/app/Dockerfile
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - type: bind
+        source: ..
+        target: /app
+      - type: volume
+        source: codex-data
+        target: /codex
+    tty: true
+
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: checkkanri
+      POSTGRES_USER: checkkanri
+      POSTGRES_PASSWORD: checkkanri
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
+  codex-data:
+    external: true
+    name: codex-data
