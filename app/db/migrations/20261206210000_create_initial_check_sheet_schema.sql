@@ -1,4 +1,5 @@
 -- migrate:up
+-- ユーザーやチェックシートを管理する単位となるテナントを保存する。
 CREATE TABLE tenants (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name varchar(255) NOT NULL,
@@ -6,6 +7,8 @@ CREATE TABLE tenants (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- テナントに所属する業務ユーザーのプロフィール、権限、有効状態を保存する。
+-- tenant_id を複合キーに含め、外部キーでテナントをまたぐ参照を防ぐ。
 CREATE TABLE users (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL REFERENCES tenants (id),
@@ -23,9 +26,10 @@ CREATE TABLE users (
         CHECK (employee_code IS NULL OR btrim(employee_code) <> '')
 );
 
--- Business users can be imported before they have an OIDC identity.
--- Authentication identifiers are independent of employee codes.
--- Identity linking must be verified by the application.
+-- 業務ユーザーと OIDC の認証 ID（発行者とサブジェクト）を紐づける。
+-- 業務ユーザーは OIDC の認証 ID を持つ前にインポートできる。
+-- 認証 ID は社員コードとは独立して管理する。
+-- 紐づけの妥当性はアプリケーションで検証する。
 CREATE TABLE user_identities (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -38,7 +42,7 @@ CREATE TABLE user_identities (
 
 CREATE INDEX user_identities_user_id_idx ON user_identities (user_id);
 
--- Tenant-defined classifications, e.g. department, position, or store.
+-- 部署、役職、店舗など、テナントが使用する分類の種類を定義する。
 CREATE TABLE master_definitions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL REFERENCES tenants (id),
@@ -50,6 +54,8 @@ CREATE TABLE master_definitions (
     CONSTRAINT master_definitions_tenant_code_key UNIQUE (tenant_id, code)
 );
 
+-- 各マスタ定義に属する具体的な値を保存する。例えば、部署マスタの「営業部」など。
+-- 親子のマスタ値は、同じテナントとマスタ定義に属する。
 CREATE TABLE master_values (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
@@ -73,11 +79,12 @@ CREATE TABLE master_values (
     CONSTRAINT master_values_parent_check CHECK (parent_id IS NULL OR parent_id <> id)
 );
 
--- The application must prevent indirect cycles in the master hierarchy.
+-- マスタ階層の間接的な循環参照はアプリケーションで防ぐ。
 CREATE INDEX master_values_parent_idx
     ON master_values (tenant_id, master_definition_id, parent_id);
 
--- Multiple values per definition are allowed, for example concurrent posts.
+-- 業務ユーザーに割り当てたマスタ値を保存する。
+-- 兼務などに対応するため、同じマスタ定義の値を複数割り当てられる。
 CREATE TABLE user_master_values (
     tenant_id uuid NOT NULL,
     user_id uuid NOT NULL,
@@ -95,6 +102,7 @@ CREATE TABLE user_master_values (
 CREATE INDEX user_master_values_value_idx
     ON user_master_values (tenant_id, master_value_id, user_id);
 
+-- テナントごとに再利用できるチェックシートの定義。
 CREATE TABLE check_sheets (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL REFERENCES tenants (id),
@@ -110,6 +118,8 @@ CREATE TABLE check_sheets (
 
 CREATE INDEX check_sheets_creator_idx ON check_sheets (tenant_id, created_by);
 
+-- チェックシートの管理グループとワークフローグループを定義する。
+-- 管理グループのメンバーは固定方式で指定し、ワークフローグループは実行順に処理する。
 CREATE TABLE check_sheet_groups (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
@@ -133,8 +143,8 @@ CREATE TABLE check_sheet_groups (
     )
 );
 
--- Exactly one nonempty admin group must be created with each sheet by
--- the application in the same transaction. This index enforces at most one.
+-- チェックシート作成時に、メンバーがいる管理グループを同じトランザクションで1つ作成する。
+-- この一意インデックスは、シートごとの管理グループを最大1つに制限する。
 CREATE UNIQUE INDEX check_sheet_groups_admin_key
     ON check_sheet_groups (check_sheet_id)
     WHERE group_type = 'ADMIN';
@@ -146,8 +156,8 @@ CREATE UNIQUE INDEX check_sheet_groups_workflow_order_key
 CREATE INDEX check_sheet_groups_sheet_idx
     ON check_sheet_groups (tenant_id, check_sheet_id);
 
--- STATIC groups select individual application users.
--- The application must enforce that members belong to STATIC groups.
+-- 固定方式（STATIC）のグループに個別指定された業務ユーザーを紐づける。
+-- 登録先が固定方式のグループであることはアプリケーションで検証する。
 CREATE TABLE check_sheet_group_members (
     tenant_id uuid NOT NULL,
     group_id uuid NOT NULL,
@@ -164,11 +174,11 @@ CREATE TABLE check_sheet_group_members (
 CREATE INDEX check_sheet_group_members_user_idx
     ON check_sheet_group_members (tenant_id, user_id);
 
--- DYNAMIC groups match tenant-defined master values.
--- All values in a condition are ANDed; multiple conditions are ORed.
--- The application must enforce DYNAMIC group type, active users, and at
--- least one value per condition in the same transaction. Empty conditions
--- must never match a user. Hierarchy matching is explicit, not implicit.
+-- 動的方式（DYNAMIC）のグループで、テナントのマスタ値を使ったメンバー選定条件を保存する。
+-- 同一条件内のマスタ値は AND、複数の条件は OR で評価する。
+-- グループが動的方式であること、対象ユーザーが有効であること、各条件に値が1つ以上あることを
+-- アプリケーションが同じトランザクションで検証する。
+-- 値が空の条件はどのユーザーにも一致させない。階層を使った照合には対象の明示を要する。
 CREATE TABLE check_sheet_group_conditions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
@@ -185,6 +195,7 @@ CREATE TABLE check_sheet_group_conditions (
 CREATE INDEX check_sheet_group_conditions_group_idx
     ON check_sheet_group_conditions (tenant_id, group_id);
 
+-- 動的グループの各条件に含めるマスタ値を紐づける。
 CREATE TABLE check_sheet_group_condition_values (
     tenant_id uuid NOT NULL,
     condition_id uuid NOT NULL,
@@ -203,6 +214,7 @@ CREATE INDEX check_sheet_group_condition_values_value_idx
     ON check_sheet_group_condition_values (tenant_id, master_value_id);
 
 -- migrate:down
+-- 外部キーで参照する側のテーブルから先に削除する。
 DROP TABLE check_sheet_group_condition_values;
 DROP TABLE check_sheet_group_conditions;
 DROP TABLE check_sheet_group_members;

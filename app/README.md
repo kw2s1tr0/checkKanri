@@ -9,7 +9,7 @@ open http://localhost:3000
 
 ## dbmate でマイグレーションを試す
 
-dbmate は `db/migrations/` の SQL をファイル名の先頭にあるバージョン順に適用します。サンプルは `example_notes` テーブルを `-- migrate:up` で作成し、`-- migrate:down` で削除します。
+dbmate は `db/migrations/` の SQL をファイル名の先頭にあるバージョン順に適用します。`-- migrate:up` に適用時の処理、`-- migrate:down` にロールバック時の処理を書きます。
 
 試すときは、リポジトリ直下から Compose の `app` と `postgres` を起動し、`app` コンテナに入ります。
 
@@ -31,6 +31,6 @@ DATABASE_URL=postgres://checkkanri:checkkanri@postgres:5432/checkkanri?sslmode=d
 pnpm exec dbmate status
 ```
 
-サンプルを適用する場合は `pnpm exec dbmate --no-dump-schema migrate` を実行します。この例では `db/schema.sql` の自動生成を省きます。サンプルが最後に適用したマイグレーションなら、`pnpm exec dbmate --no-dump-schema rollback` でテーブルとその中のデータを削除できます。
+未適用のマイグレーションを適用するには `pnpm exec dbmate --no-dump-schema migrate` を実行します。この例では `db/schema.sql` の自動生成を省きます。
 
-次の SQL ファイルを作るには `pnpm exec dbmate new add_note_title` を使い、生成されたファイルの `up` と `down` に SQL を書きます。
+次の SQL ファイルを作るには `pnpm exec dbmate new add_check_sheet_field` を使い、生成されたファイルの `up` と `down` に SQL を書きます。
