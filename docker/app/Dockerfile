@@ -6,7 +6,9 @@ RUN apt-get update && \
     curl \
     unzip \
     procps \
+    postgresql-client \
     git && \
+    psql --version && \
     rm -rf /var/lib/apt/lists/*
 
 RUN npm install --global pnpm
