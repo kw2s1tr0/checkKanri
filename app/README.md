@@ -1,11 +1,13 @@
-```
-npm install
-npm run dev
-```
+## 起動
 
-```
-open http://localhost:3000
-```
+`app/` で `pnpm install` と `pnpm dev` を実行し、http://localhost:3000/ を開きます。デモ画面はDBなしで確認できます。
+
+画面は `src/views/` に置き、共通の `Layout` で囲みます。全画面で `src/assets/css/app.css` と `src/assets/ts/app.ts` を読み込みます。
+
+画面ごとに `src/assets/css/check/index.css` や `src/assets/ts/check/index.ts` のように配置し、それぞれの入口から import します。チェック画面では `@scope (.check)` でスタイルの範囲を限定し、印刷ボタンがある場合だけイベントを登録します。
+
+本番用には `pnpm build` で型チェックとビルドを行い、`pnpm start` で起動します。サーバーは `dist/server/`、配信用のJSとCSSは `dist/client/` に出力されます。
+
 
 ## 開発用DBを初期化する
 
