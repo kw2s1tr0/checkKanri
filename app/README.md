@@ -2,9 +2,11 @@
 
 `app/` で `pnpm install` と `pnpm dev` を実行し、http://localhost:3000/ を開きます。デモ画面はDBなしで確認できます。
 
-画面は `src/views/` に置き、共通の `Layout` で囲みます。全画面で `src/assets/css/app.css` と `src/assets/ts/app.ts` を読み込みます。
+画面は `src/views/` に置き、共通の `Layout` で囲みます。画面固有の TSX、CSS Modules（`*.module.css`）、ブラウザ側の TypeScript（`*.client.ts`）は同じディレクトリに配置します。
 
-画面ごとに `src/assets/css/check/index.css` や `src/assets/ts/check/index.ts` のように配置し、それぞれの入口から import します。チェック画面では `@scope (.check)` でスタイルの範囲を限定し、印刷ボタンがある場合だけイベントを登録します。
+共通CSSは `src/assets/css/common.css` に置きます。クライアントの入口である `src/assets/ts/app.ts` が共通CSSと `src/views/**/*.module.css` を一括で読み込みます。画面側のTSXはCSS Modulesを import し、`class={styles.check}` のようにクラスを指定します。ブラウザ側の処理は必要に応じて `app.ts` から import し、DOM操作には `data-*` 属性を使います。
+
+開発時はViteがクライアントの入口からCSSを読み込み、本番時は `cssCodeSplit: false` で生成される単一のCSSを `Layout` がマニフェストの `style.css` から解決します。SSR専用のCSS Modulesがクライアントビルドで除去されないように、Vite設定で対象モジュールのツリーシェイクを抑止しています。
 
 本番用には `pnpm build` で型チェックとビルドを行い、`pnpm start` で起動します。サーバーは `dist/server/`、配信用のJSとCSSは `dist/client/` に出力されます。
 

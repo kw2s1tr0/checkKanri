@@ -15,5 +15,5 @@
     "outDir": "./dist"
   },
   "include": ["src", "vite.config.ts"],
-  "exclude": ["src/assets/**/*.ts"]
+  "exclude": ["src/assets/**/*.ts", "src/**/*.client.ts"]
 }

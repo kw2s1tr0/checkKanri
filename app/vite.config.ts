@@ -2,7 +2,20 @@ import devServer from '@hono/vite-dev-server'
 import { defineConfig } from 'vite'
 
 export default defineConfig(({ isSsrBuild }) => ({
-  plugins: [devServer()],
+  plugins: [
+    devServer(),
+    // CSS modules used only by SSR must still be included in the client stylesheet.
+    !isSsrBuild && {
+      name: 'keep-css-modules',
+      apply: 'build',
+      enforce: 'post',
+      transform(code, id) {
+        if (id.endsWith('.module.css')) {
+          return { code, map: null, moduleSideEffects: 'no-treeshake' }
+        }
+      },
+    },
+  ],
   server: { host: '0.0.0.0', port: 3000, strictPort: true },
   resolve: { tsconfigPaths: true },
   build: isSsrBuild ? {
@@ -10,8 +23,9 @@ export default defineConfig(({ isSsrBuild }) => ({
   } : {
     outDir: 'dist/client',
     manifest: true,
+    cssCodeSplit: false,
     rolldownOptions: {
-      input: ['src/assets/ts/app.ts', 'src/assets/css/app.css'],
+      input: ['src/assets/ts/app.ts'],
     },
   },
 }))

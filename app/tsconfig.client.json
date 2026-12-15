@@ -5,6 +5,6 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "noEmit": true
   },
-  "include": ["src/assets/**/*.ts"],
+  "include": ["src/assets/**/*.ts", "src/**/*.client.ts"],
   "exclude": []
 }
