@@ -13,10 +13,10 @@ function asset(path: string) {
 type Props = {
   title: string
   children: Child
-  clientScript?: string
+  clientScripts?: string[]
 }
 
-export function Layout({ title, children, clientScript }: Props) {
+export function Layout({ title, children, clientScripts = [] }: Props) {
   return (
     <html lang="ja">
       <head>
@@ -26,7 +26,9 @@ export function Layout({ title, children, clientScript }: Props) {
         {manifest
           ? <link rel="stylesheet" href={asset('style.css')} />
           : <script type="module" src={asset('src/assets/ts/app.ts')}></script>}
-        {clientScript && <script type="module" src={asset(clientScript)}></script>}
+        {clientScripts.map(path => (
+          <script key={path} type="module" src={asset(path)}></script>
+        ))}
       </head>
       <body>{children}</body>
     </html>

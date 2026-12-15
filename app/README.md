@@ -4,7 +4,7 @@
 
 画面は `src/views/` に置き、共通の `Layout` で囲みます。画面固有の TSX、CSS Modules（`*.module.css`）、ブラウザ側の TypeScript（`*.client.ts`）は同じディレクトリに配置します。
 
-共通CSSは `src/assets/css/common.css` に置きます。クライアントの入口である `src/assets/ts/app.ts` が共通CSSと `src/views/**/*.module.css` を一括で読み込みます。画面側のTSXはCSS Modulesを import し、`class={styles.check}` のようにクラスを指定します。`*.client.ts` はViteの設定で自動的に個別エントリとして登録されます。必要な画面でのみ、`<Layout clientScript="src/views/check/index.client.ts" ...>` のように指定して読み込みます。JavaScriptが不要な画面では `clientScript` を省略します。DOM操作には `data-*` 属性を使います。
+共通CSSは `src/assets/css/common.css` に置きます。クライアントの入口である `src/assets/ts/app.ts` が共通CSSと `src/views/**/*.module.css` を一括で読み込みます。画面側のTSXはCSS Modulesを import し、`class={styles.check}` のようにクラスを指定します。`*.client.ts` はViteの設定で自動的に個別エントリとして登録されます。必要な画面でのみ、`<Layout clientScripts={['src/views/check/index.client.ts']} ...>` のように配列で指定して読み込みます（複数指定可能）。JavaScriptが不要な画面では `clientScripts` を省略します。DOM操作には `data-*` 属性を使います。
 
 開発時はViteがクライアントの入口からCSSを読み込み、本番時は `cssCodeSplit: false` で生成される単一のCSSを `Layout` がマニフェストの `style.css` から解決します。本番ではCSS収集用の `app.ts` をブラウザに読み込ませず、画面固有のJavaScriptだけをマニフェストから解決します。共有依存がある場合はViteが共通チャンクを生成できます。SSR専用のCSS Modulesがクライアントビルドで除去されないように、Vite設定で対象モジュールのツリーシェイクを抑止しています。
 
