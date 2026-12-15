@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && tsc -p tsconfig.client.json && vite build && vite build --ssr src/index.ts",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/index.ts",
     "start": "node dist/server/index.js",
     "seed": ". ./.env && psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f seed/data.sql"
   },
