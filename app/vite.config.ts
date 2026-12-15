@@ -26,6 +26,7 @@ export default defineConfig(({ isSsrBuild }) => ({
     cssCodeSplit: false,
     rolldownOptions: {
       input: ['src/assets/ts/app.ts'],
+      output: { codeSplitting: false },
     },
   },
 }))

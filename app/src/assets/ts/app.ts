@@ -1,5 +1,5 @@
 import '../css/common.css'
-import '../../views/check/index.client'
 
-// Collect every view stylesheet, including styles used only by SSR.
+// Collect view styles and browser scripts without per-view entry registration.
 import.meta.glob('../../views/**/*.module.css', { eager: true })
+import.meta.glob('../../views/**/*.client.ts', { eager: true })
