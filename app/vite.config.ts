@@ -1,3 +1,4 @@
+import { globSync } from 'node:fs'
 import devServer from '@hono/vite-dev-server'
 import { defineConfig } from 'vite'
 
@@ -25,8 +26,10 @@ export default defineConfig(({ isSsrBuild }) => ({
     manifest: true,
     cssCodeSplit: false,
     rolldownOptions: {
-      input: ['src/assets/ts/app.ts'],
-      output: { codeSplitting: false },
+      input: [
+        'src/assets/ts/app.ts',
+        ...globSync('src/views/**/*.client.ts').map(path => path.replaceAll('\\', '/')).sort(),
+      ],
     },
   },
 }))

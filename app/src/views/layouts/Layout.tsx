@@ -13,17 +13,20 @@ function asset(path: string) {
 type Props = {
   title: string
   children: Child
+  clientScript?: string
 }
 
-export function Layout({ title, children }: Props) {
+export function Layout({ title, children, clientScript }: Props) {
   return (
     <html lang="ja">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
-        {manifest && <link rel="stylesheet" href={asset('style.css')} />}
-        <script type="module" src={asset('src/assets/ts/app.ts')}></script>
+        {manifest
+          ? <link rel="stylesheet" href={asset('style.css')} />
+          : <script type="module" src={asset('src/assets/ts/app.ts')}></script>}
+        {clientScript && <script type="module" src={asset(clientScript)}></script>}
       </head>
       <body>{children}</body>
     </html>

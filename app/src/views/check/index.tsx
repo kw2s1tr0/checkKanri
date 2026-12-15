@@ -12,7 +12,7 @@ type Props = {
 
 export function CheckView({ title, breadcrumbs, next, question }: Props) {
   return (
-    <Layout title={title + " | 閉店チェック"}>
+    <Layout title={title + " | 閉店チェック"} clientScript="src/views/check/index.client.ts">
       <main class={styles.check}>
         <nav class={styles.breadcrumbs} aria-label="パンくず">
           {breadcrumbs.map(item => (
