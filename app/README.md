@@ -1,4 +1,6 @@
-## 起動
+# checkKanri
+
+## 開発サーバーの起動
 
 `app/` で `pnpm install` と `pnpm dev` を実行し、http://localhost:3000/ を開きます。デモ画面はDBなしで確認できます。
 
