@@ -1,5 +1,7 @@
 # checkKanri
 
+[アプリケーション概要図（状態・業務フロー・画面遷移）](../docs/application-overview.md)
+
 ## 開発サーバーの起動
 
 `app/` で `pnpm install` と `pnpm dev` を実行し、http://localhost:3000/ を開きます。デモ画面はDBなしで確認できます。
