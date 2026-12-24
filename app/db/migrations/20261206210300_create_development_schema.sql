@@ -124,6 +124,24 @@ CREATE TABLE check_sheets (
 
 CREATE INDEX check_sheets_creator_idx ON check_sheets (tenant_id, created_by);
 
+-- チェックシート本体を管理する業務ユーザーを個別に指定する。
+-- チェックシートの作成時には、アプリケーションが同じトランザクションで管理者を登録する。
+CREATE TABLE check_sheet_admins (
+    tenant_id uuid NOT NULL,
+    check_sheet_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (check_sheet_id, user_id),
+    CONSTRAINT check_sheet_admins_sheet_fk
+        FOREIGN KEY (tenant_id, check_sheet_id)
+        REFERENCES check_sheets (tenant_id, id) ON DELETE CASCADE,
+    CONSTRAINT check_sheet_admins_user_fk
+        FOREIGN KEY (tenant_id, user_id) REFERENCES users (tenant_id, id)
+);
+
+CREATE INDEX check_sheet_admins_user_idx
+    ON check_sheet_admins (tenant_id, user_id);
+
 CREATE TABLE check_sheet_versions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
@@ -140,42 +158,29 @@ CREATE TABLE check_sheet_versions (
 
 -- 版ごとの担当グループと条件
 
--- チェックシートの管理グループとワークフローグループを定義する。
--- 管理グループのメンバーは固定方式で指定し、ワークフローグループは実行順に処理する。
+-- 版ごとに作業・確認の担当グループを定義し、実行順に処理する。
 CREATE TABLE check_sheet_groups (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
     check_sheet_version_id uuid NOT NULL,
     name varchar(255) NOT NULL,
-    group_type varchar(32) NOT NULL,
     membership_type varchar(32) NOT NULL,
-    execution_order integer,
+    execution_order integer NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT check_sheet_groups_version_fk
         FOREIGN KEY (tenant_id, check_sheet_version_id)
         REFERENCES check_sheet_versions (tenant_id, id) ON DELETE CASCADE,
     CONSTRAINT check_sheet_groups_tenant_id_id_key UNIQUE (tenant_id, id),
-    CONSTRAINT check_sheet_groups_sheet_id_type_key
-        UNIQUE (tenant_id, check_sheet_version_id, id, group_type),
+    CONSTRAINT check_sheet_groups_version_id_key
+        UNIQUE (tenant_id, check_sheet_version_id, id),
     CONSTRAINT check_sheet_groups_membership_type_check
         CHECK (membership_type IN ('STATIC', 'DYNAMIC')),
-    CONSTRAINT check_sheet_groups_type_order_check CHECK (
-        (group_type = 'ADMIN' AND membership_type = 'STATIC' AND execution_order IS NULL)
-        OR
-        (group_type = 'WORKFLOW' AND execution_order IS NOT NULL AND execution_order > 0)
-    )
+    CONSTRAINT check_sheet_groups_order_check CHECK (execution_order > 0)
 );
 
--- 版の作成時に、メンバーがいる管理グループを同じトランザクションで1つ作成する。
--- この一意インデックスは、版ごとの管理グループを最大1つに制限する。
-CREATE UNIQUE INDEX check_sheet_groups_admin_key
-    ON check_sheet_groups (check_sheet_version_id)
-    WHERE group_type = 'ADMIN';
-
 CREATE UNIQUE INDEX check_sheet_groups_workflow_order_key
-    ON check_sheet_groups (check_sheet_version_id, execution_order)
-    WHERE group_type = 'WORKFLOW';
+    ON check_sheet_groups (check_sheet_version_id, execution_order);
 
 CREATE INDEX check_sheet_groups_sheet_idx
     ON check_sheet_groups (tenant_id, check_sheet_version_id);
@@ -374,14 +379,13 @@ CREATE INDEX check_sheet_runs_target_org_idx
     ON check_sheet_runs (tenant_id, target_org_value_id) WHERE target_org_value_id IS NOT NULL;
 
 -- 実行ごとに、各ワークフローグループの進捗と完了者・完了日時を保存する。
--- 生成列 group_type により、参照先を同じ版内のワークフローグループに限定する。
+-- 参照先は同じ版内のワークフローグループに限る。
 CREATE TABLE check_sheet_run_groups (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
     check_sheet_version_id uuid NOT NULL,
     run_id uuid NOT NULL,
     group_id uuid NOT NULL,
-    group_type varchar(32) GENERATED ALWAYS AS ('WORKFLOW'::varchar(32)) STORED,
     status varchar(32) NOT NULL DEFAULT 'PENDING',
     completed_by uuid,
     completed_at timestamptz,
@@ -391,8 +395,8 @@ CREATE TABLE check_sheet_run_groups (
         FOREIGN KEY (tenant_id, check_sheet_version_id, run_id)
         REFERENCES check_sheet_runs (tenant_id, check_sheet_version_id, id) ON DELETE CASCADE,
     CONSTRAINT check_sheet_run_groups_group_fk
-        FOREIGN KEY (tenant_id, check_sheet_version_id, group_id, group_type)
-        REFERENCES check_sheet_groups (tenant_id, check_sheet_version_id, id, group_type),
+        FOREIGN KEY (tenant_id, check_sheet_version_id, group_id)
+        REFERENCES check_sheet_groups (tenant_id, check_sheet_version_id, id),
     CONSTRAINT check_sheet_run_groups_completed_by_fk
         FOREIGN KEY (tenant_id, completed_by)
         REFERENCES users (tenant_id, id),
@@ -476,6 +480,7 @@ DROP TABLE check_sheet_group_conditions;
 DROP TABLE check_sheet_group_members;
 DROP TABLE check_sheet_groups;
 DROP TABLE check_sheet_versions;
+DROP TABLE check_sheet_admins;
 DROP TABLE check_sheets;
 DROP TABLE user_master_values;
 DROP TABLE master_values;

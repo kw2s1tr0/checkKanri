@@ -11,7 +11,6 @@ DECLARE
     manager_role uuid;
     close_sheet uuid;
     close_version uuid;
-    admin_group uuid;
     work_group uuid;
     review_group uuid;
     work_condition uuid;
@@ -72,28 +71,24 @@ BEGIN
     VALUES (demo_tenant, '閉店チェック', store_manager)
     RETURNING id INTO close_sheet;
 
+    INSERT INTO check_sheet_admins (tenant_id, check_sheet_id, user_id)
+    VALUES (demo_tenant, close_sheet, store_manager);
+
     INSERT INTO check_sheet_versions (tenant_id, check_sheet_id, version_number)
     VALUES (demo_tenant, close_sheet, 1)
     RETURNING id INTO close_version;
 
-    INSERT INTO check_sheet_groups (tenant_id, check_sheet_version_id, name, group_type, membership_type)
-    VALUES (demo_tenant, close_version, '管理グループ', 'ADMIN', 'STATIC')
-    RETURNING id INTO admin_group;
-
     INSERT INTO check_sheet_groups (
-        tenant_id, check_sheet_version_id, name, group_type, membership_type, execution_order
+        tenant_id, check_sheet_version_id, name, membership_type, execution_order
     )
-    VALUES (demo_tenant, close_version, '閉店作業', 'WORKFLOW', 'DYNAMIC', 1)
+    VALUES (demo_tenant, close_version, '閉店作業', 'DYNAMIC', 1)
     RETURNING id INTO work_group;
 
     INSERT INTO check_sheet_groups (
-        tenant_id, check_sheet_version_id, name, group_type, membership_type, execution_order
+        tenant_id, check_sheet_version_id, name, membership_type, execution_order
     )
-    VALUES (demo_tenant, close_version, '店長確認', 'WORKFLOW', 'DYNAMIC', 2)
+    VALUES (demo_tenant, close_version, '店長確認', 'DYNAMIC', 2)
     RETURNING id INTO review_group;
-
-    INSERT INTO check_sheet_group_members (tenant_id, group_id, user_id)
-    VALUES (demo_tenant, admin_group, store_manager);
 
     -- どちらの工程も実行の対象店舗で絞り込み、必要な役職を指定する。
     INSERT INTO check_sheet_group_conditions (tenant_id, group_id)
