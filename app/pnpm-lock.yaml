@@ -14,6 +14,9 @@ importers:
       hono:
         specifier: ^4.13.16
         version: 4.13.23
+      htmx.org:
+        specifier: ^2.0.11
+        version: 2.0.11
     devDependencies:
       '@hono/vite-dev-server':
         specifier: ^0.26.1
@@ -354,6 +357,9 @@ packages:
   hono@4.13.23:
     resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
     engines: {node: '>=16.9.0'}
+
+  htmx.org@2.0.11:
+    resolution: {integrity: sha512-Thx/WtpeOQqSrqBCw/A1cwGJGg4UrVa3+sW0GmrM3p4gJgO89ecH4qtbnyzDDWFvBTqjnIMCgELTNt636dtamA==}
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -700,6 +706,8 @@ snapshots:
     optional: true
 
   hono@4.13.23: {}
+
+  htmx.org@2.0.11: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true

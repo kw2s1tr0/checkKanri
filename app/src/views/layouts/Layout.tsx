@@ -1,5 +1,5 @@
 import type { Child } from 'hono/jsx'
-import { Stylesheet } from '@/views/components/Script'
+import { Script, Stylesheet } from '@/views/components/Script'
 
 type Props = {
   title: string
@@ -14,6 +14,7 @@ export function Layout({ title, children }: Props) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
         <Stylesheet />
+        <Script src="src/views/app.ts" />
       </head>
       <body>{children}</body>
     </html>

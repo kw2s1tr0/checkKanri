@@ -20,5 +20,5 @@ export function Script({ src }: Props) {
 export function Stylesheet() {
   return manifest
     ? <link rel="stylesheet" href={asset('style.css')} />
-    : <Script src="src/views/app.ts" />
+    : <Script src="src/views/css.ts" />
 }
