@@ -8,9 +8,9 @@
 
 画面は `src/views/` に置き、共通の `Layout` で囲みます。画面固有の TSX、CSS Modules（`*.module.css`）、ブラウザ側の TypeScript（`*.client.ts`）は同じディレクトリに配置します。
 
-共通CSSは `src/views/common.css` に置きます。CSS収集用の `src/views/app.ts` が共通CSSと `src/views/**/*.module.css` を一括で読み込みます。画面側のTSXはCSS Modulesを import し、`class={styles.check}` のようにクラスを指定します。`*.client.ts` はViteの設定で自動的に個別エントリとして登録されます。画面やコンポーネントで必要なJavaScriptは、そのTSX内に `<Script src="src/views/check/index.client.ts" />` のように配置して読み込みます。`Layout` は共通スタイルの `<Stylesheet />` だけを読み込み、画面固有のJavaScriptには関与しません。DOM操作には `data-*` 属性を使います。
+共通CSSは `src/views/common.css` に置きます。CSS収集用の `src/views/app.ts` が共通CSSと `src/views/**/*.module.css` を一括で読み込みます。画面側のTSXはCSS Modulesを import し、`class={styles.check}` のようにクラスを指定します。`*.client.ts` はViteの設定で自動的に個別エントリとして登録されます。画面やコンポーネントで必要なJavaScriptは、そのTSX内に `<Script src="src/views/check/index.client.ts" />` のように配置して読み込みます。`Layout` は共通CSSだけを読み込み、画面固有のJavaScriptには関与しません。DOM操作には `data-*` 属性を使います。
 
-開発時は `Stylesheet` が `Script` を通して `app.ts` を読み込み、ViteがCSSを読み込みます。本番時は `cssCodeSplit: false` で生成される単一のCSSをマニフェストの `style.css` から解決し、CSS収集用の `app.ts` はブラウザに読み込ませません。`Script` は開発時にはソースを直接参照し、本番時にはマニフェストからビルド後のJSを解決します。共有依存がある場合はViteが共通チャンクを生成できます。SSR専用のCSS Modulesがクライアントビルドで除去されないように、Vite設定で対象モジュールのツリーシェイクを抑止しています。
+開発時は `Layout` が `Script` を通して `app.ts` を読み込み、ViteがCSSを読み込みます。本番時は `cssCodeSplit: false` で生成される単一のCSSをマニフェストの `style.css` から解決し、CSS収集用の `app.ts` はブラウザに読み込ませません。`Script` は開発時にはソースを直接参照し、本番時にはマニフェストからビルド後のJSを解決します。共有依存がある場合はViteが共通チャンクを生成できます。SSR専用のCSS Modulesがクライアントビルドで除去されないように、Vite設定で対象モジュールのツリーシェイクを抑止しています。
 
 本番用には `pnpm build` で型チェックとビルドを行い、`pnpm start` で起動します。サーバーは `dist/server/`、配信用のJSとCSSは `dist/client/` に出力されます。
 
