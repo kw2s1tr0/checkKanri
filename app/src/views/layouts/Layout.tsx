@@ -25,7 +25,7 @@ export function Layout({ title, children, clientScripts = [] }: Props) {
         <title>{title}</title>
         {manifest
           ? <link rel="stylesheet" href={asset('style.css')} />
-          : <script type="module" src={asset('src/assets/ts/app.ts')}></script>}
+          : <script type="module" src={asset('src/views/app.ts')}></script>}
         {clientScripts.map(path => (
           <script key={path} type="module" src={asset(path)}></script>
         ))}
