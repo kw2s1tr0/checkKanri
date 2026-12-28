@@ -26,7 +26,10 @@ export default defineConfig(({ isSsrBuild }) => ({
     manifest: true,
     cssCodeSplit: false,
     rolldownOptions: {
-      input: globSync('src/views/**/*.client.ts').map(path => path.replaceAll('\\', '/')).sort(),
+      input: [
+        'src/views/app.ts',
+        ...globSync('src/views/**/*.client.ts').map(path => path.replaceAll('\\', '/')).sort(),
+      ],
     },
   },
 }))
