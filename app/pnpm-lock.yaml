@@ -17,6 +17,9 @@ importers:
       htmx.org:
         specifier: ^2.0.11
         version: 2.0.11
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@hono/vite-dev-server':
         specifier: ^0.26.1
@@ -525,6 +528,9 @@ packages:
       yaml:
         optional: true
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
 snapshots:
 
   '@dbmate/darwin-arm64@2.38.2':
@@ -842,3 +848,5 @@ snapshots:
       '@types/node': 26.6.11
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
+
+  zod@4.6.7: {}
