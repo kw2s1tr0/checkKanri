@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { jsxRenderer } from 'hono/jsx-renderer'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { checkController, demoQuestionPath } from '@/controllers/check'
-import { Layout } from '@/views/layouts/Layout'
+import { Layout } from '@/views/layout'
 
 declare module 'hono' {
   interface ContextRenderer {
