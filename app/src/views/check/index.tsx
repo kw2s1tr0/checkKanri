@@ -1,4 +1,3 @@
-import { Layout } from '@/views/layouts/Layout'
 import { Script } from '@/views/components/Script'
 import styles from './index.module.css'
 
@@ -13,7 +12,7 @@ type Props = {
 
 export function CheckView({ title, breadcrumbs, next, question }: Props) {
   return (
-    <Layout title={title + " | 閉店チェック"}>
+    <>
       <main class={styles.check}>
         <nav class={styles.breadcrumbs} aria-label="パンくず">
           {breadcrumbs.map(item => (
@@ -29,6 +28,6 @@ export function CheckView({ title, breadcrumbs, next, question }: Props) {
         {question && <p class={styles.card}>{question}</p>}
       </main>
       <Script src="src/views/check/index.client.ts" />
-    </Layout>
+    </>
   )
 }

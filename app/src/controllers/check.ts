@@ -32,13 +32,14 @@ export function checkController() {
       href: pathTo(index + 1),
     }))
 
-    return c.html(
+    return c.render(
       CheckView({
         title: current.name,
         breadcrumbs,
         next: next && { name: next.name, href: pathTo(depth + 1) },
         question: next ? undefined : '入口を施錠しましたか？',
-      })
+      }),
+      { title: current.name + ' | 閉店チェック' }
     )
   })
 

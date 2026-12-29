@@ -3,7 +3,7 @@ import { Script, Stylesheet } from '@/views/components/Script'
 
 type Props = {
   title: string
-  children: Child
+  children?: Child
 }
 
 export function Layout({ title, children }: Props) {
