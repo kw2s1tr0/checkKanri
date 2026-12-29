@@ -1,5 +1,7 @@
 import type { Child } from 'hono/jsx'
 import { Script, Stylesheet } from '@/views/components/Script'
+import { Header } from './header'
+import { Footer } from './footer'
 
 type Props = {
   title: string
@@ -16,7 +18,11 @@ export function Layout({ title, children }: Props) {
         <Stylesheet />
         <Script src="src/views/app.ts" />
       </head>
-      <body>{children}</body>
+      <body>
+        <Header />
+        {children}
+        <Footer />
+      </body>
     </html>
   )
 }

@@ -6,7 +6,7 @@
 
 `app/` で `pnpm install` と `pnpm dev` を実行し、http://localhost:3000/ を開きます。デモ画面はDBなしで確認できます。
 
-画面は `src/views/` に置きます。共通の `Layout` は `src/views/layout.tsx` に置き、`src/app.ts` の `jsxRenderer` で登録し、Controller で `c.render(view, { title })` を呼ぶと適用されます。部分HTMLだけを返す場合は `c.html(view)` を使います。View 自体から `Layout` を呼ぶ必要はありません。特定のルート配下に共通するレイアウトが必要な場合は、対応するビューのディレクトリに `layout.tsx` を置き、ルーティング側で `jsxRenderer` を追加します。画面固有の TSX、CSS Modules（`*.module.css`）、ブラウザ側の TypeScript（`*.client.ts`）は同じディレクトリに配置します。
+画面は `src/views/` に置きます。共通の `Layout` は `src/views/layout.tsx` に置き、`src/app.ts` の `jsxRenderer` で登録し、Controller で `c.render(view, { title })` を呼ぶと適用されます。部分HTMLだけを返す場合は `c.html(view)` を使います。View 自体から `Layout` を呼ぶ必要はありません。共通の `header.tsx` と `footer.tsx` は `layout.tsx` と同じ階層に置き、`Layout` から呼び出します。特定のルート配下に共通するレイアウトが必要な場合は、対応するビューのディレクトリに `layout.tsx` を置き、ルーティング側で `jsxRenderer` を追加します。画面固有の TSX、CSS Modules（`*.module.css`）、ブラウザ側の TypeScript（`*.client.ts`）は同じディレクトリに配置します。
 
 共通CSSは `src/views/common.css` に置きます。CSS収集用の `src/views/css.ts` が共通CSSと `src/views/**/*.module.css` を一括で読み込みます。画面側のTSXはCSS Modulesを import し、`class={styles.check}` のようにクラスを指定します。`*.client.ts` はViteの設定で自動的に個別エントリとして登録されます。画面やコンポーネントで必要なJavaScriptは、そのTSX内に `<Script src="src/views/check/index.client.ts" />` のように配置して読み込みます。`Layout` は共通スタイルの `<Stylesheet />` と共通JavaScriptの `src/views/app.ts`（htmxの読み込み）を読み込み、画面固有のJavaScriptには関与しません。DOM操作には `data-*` 属性を使います。
 
