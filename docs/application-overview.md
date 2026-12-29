@@ -80,21 +80,3 @@ flowchart TB
 ```
 
 根拠：[開発用DB定義](../app/db/migrations/20261206210300_create_development_schema.sql)・[開発用データ](../app/seed/data.sql)
-
-## 3. 画面遷移
-
-現在のデモでは、アプリを開くと質問「入口」が表示されます。閉店チェックと戸締まりのページでは、カードを選ぶと下位ページに進みます。どのページからもブラウザーの印刷機能を呼び出せます。
-
-```mermaid
-flowchart LR
-    Entry((開始))
-    Check["実行<br/>閉店チェック"]
-    Section["セクション<br/>戸締まり"]
-    Question["質問<br/>入口"]
-
-    Entry -->|アプリを開く| Question
-    Check -->|戸締まりを選ぶ| Section
-    Section -->|入口を選ぶ| Question
-```
-
-根拠：[起点のルーティング](../app/src/app.ts)・[チェック画面の遷移](../app/src/controllers/check.ts)・[画面](../app/src/views/check/index.tsx)・[印刷操作](../app/src/views/check/index.client.ts)
