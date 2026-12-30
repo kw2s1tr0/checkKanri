@@ -12,15 +12,12 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
                dispatch.due_at AS "dueAt"
         FROM check_sheet_runs AS run
         JOIN check_sheet_dispatches AS dispatch
-          ON dispatch.tenant_id = run.tenant_id
-          AND dispatch.check_sheet_version_id = run.check_sheet_version_id
+          ON dispatch.check_sheet_version_id = run.check_sheet_version_id
           AND dispatch.id = run.dispatch_id
         JOIN check_sheet_versions AS version
-          ON version.tenant_id = run.tenant_id
-          AND version.id = run.check_sheet_version_id
+          ON version.id = run.check_sheet_version_id
         JOIN check_sheets AS sheet
-          ON sheet.tenant_id = version.tenant_id
-          AND sheet.id = version.check_sheet_id
+          ON sheet.id = version.check_sheet_id
         WHERE run.id = ${runId}
       `
 
@@ -34,11 +31,9 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
                parent.parent_id AS "parentParentId"
         FROM check_sheet_runs AS run
         JOIN check_sheet_questions AS item
-          ON item.tenant_id = run.tenant_id
-          AND item.check_sheet_version_id = run.check_sheet_version_id
+          ON item.check_sheet_version_id = run.check_sheet_version_id
         LEFT JOIN check_sheet_questions AS parent
-          ON parent.tenant_id = item.tenant_id
-          AND parent.check_sheet_version_id = item.check_sheet_version_id
+          ON parent.check_sheet_version_id = item.check_sheet_version_id
           AND parent.id = item.parent_id
         WHERE run.id = ${runId}
           AND item.parent_id IS NOT DISTINCT FROM ${parentId ?? null}
@@ -53,8 +48,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         SELECT stage.id, workflow.name, stage.status
         FROM check_sheet_run_groups AS stage
         JOIN check_sheet_groups AS workflow
-          ON workflow.tenant_id = stage.tenant_id
-          AND workflow.check_sheet_version_id = stage.check_sheet_version_id
+          ON workflow.check_sheet_version_id = stage.check_sheet_version_id
           AND workflow.id = stage.group_id
         WHERE stage.run_id = ${runId}
         ORDER BY workflow.execution_order
@@ -69,8 +63,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
                option.comment_mode AS "commentMode"
         FROM check_sheet_runs AS run
         JOIN check_sheet_question_options AS option
-          ON option.tenant_id = run.tenant_id
-          AND option.check_sheet_version_id = run.check_sheet_version_id
+          ON option.check_sheet_version_id = run.check_sheet_version_id
         WHERE run.id = ${runId}
           AND option.question_id = ANY(${questionIds}::uuid[])
         ORDER BY option.display_order
@@ -86,8 +79,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
                answer.answer AS text
         FROM check_sheet_run_groups AS stage
         JOIN check_sheet_answers AS answer
-          ON answer.tenant_id = stage.tenant_id
-          AND answer.check_sheet_version_id = stage.check_sheet_version_id
+          ON answer.check_sheet_version_id = stage.check_sheet_version_id
           AND answer.run_group_id = stage.id
         WHERE stage.run_id = ${runId}
           AND answer.question_id = ANY(${questionIds}::uuid[])

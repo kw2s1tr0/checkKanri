@@ -1,6 +1,6 @@
 # checkKanri のアプリケーション概要図
 
-checkKanri は、チェックシートを店舗や社員に配布し、作業の回答と担当者による確認の進み具合を管理するアプリケーションです。以下では「閉店チェック」を例に使います。
+checkKanri は、1社の店舗や社員にチェックシートを配布し、作業の回答と担当者による確認の進み具合を管理するアプリケーションです。以下では「閉店チェック」を例に使います。
 
 ## 1. 状態
 
@@ -49,29 +49,29 @@ flowchart TB
 | `OPTIONAL` | 任意 |
 | `REQUIRED` | 必須 |
 
-回答は同じ実行グループの質問につき1行まで保存できます。単一選択では `selected_option_id` に選択肢の ID、`answer` に補足を保存します。外部キーで同じテナント・版・質問に属する選択肢に限定します。自由記述では `answer` に本文を保存します。選択の必須条件や補足の入力要件は、回答の保存・完了時にアプリケーションで検証します。 [回答形式と選択肢の DB 定義](../app/db/migrations/20261206210300_create_development_schema.sql)
+回答は同じ実行グループの質問につき1行まで保存できます。単一選択では `selected_option_id` に選択肢の ID、`answer` に補足を保存します。外部キーで同じ版・質問に属する選択肢に限定します。自由記述では `answer` に本文を保存します。選択の必須条件や補足の入力要件は、回答の保存・完了時にアプリケーションで検証します。 [回答形式と選択肢の DB 定義](../app/db/migrations/20261206210300_create_development_schema.sql)
 
 ### 認証とログイン状態
 
-開発用DBでは、OIDCの認証IDをテナント内の業務ユーザーにひもづけます。業務ユーザーは、認証IDをひもづける前にも取り込めます。店舗や役職は、閉店チェックなどの担当候補を決めるときに使います。
+1社で1つのIdP（認証プロバイダー）を利用する前提です。IdPが返す照合用のユーザーIDには、取り込み済みの `users.employee_code` と同じ値を使います。社員コードは社内で一意で、別の利用者に再割り当てしない運用とします。
+
+ログイン機能を追加するときは、設定済みのIdPから発行されたIDトークンを検証し、その値で有効な業務ユーザーを毎回検索します。照合できた業務ユーザーの `users.id` を、権限判定や回答の記録に使います。
 
 ```mermaid
 flowchart LR
     Person(("利用者"))
-    Identity["OIDCの認証ID"]
-    Account["業務ユーザー<br/>権限・有効／無効"]
-    Tenant["テナント"]
+    IdP["会社のIdP"]
+    Account["業務ユーザー<br/>社員コード・権限・有効／無効"]
     Masters["所属店舗・役職など"]
 
-    Person -->|認証で使う| Identity
-    Identity -->|ひもづく| Account
-    Account -->|所属| Tenant
+    Person -->|ログインする| IdP
+    IdP -->|返されたIDを社員コードと照合する| Account
     Account -->|割り当てられる| Masters
 ```
 
-ログイン状態の保持方法（セッションやCookieなど）は、現行の設計資料とデモ実装からは確認できません。
+ログインとセッション管理は未実装です。
 
-根拠：[業務ユーザーと認証IDのDB定義](../app/db/migrations/20261206210300_create_development_schema.sql#L13)・[ユーザーへのマスタ割り当て](../app/db/migrations/20261206210300_create_development_schema.sql#L90)・[現行のデモ実装](../app/src/app.ts)
+[業務ユーザーのDB定義](../app/db/migrations/20261206210300_create_development_schema.sql#L6)
 
 ## 2. 業務フロー
 
