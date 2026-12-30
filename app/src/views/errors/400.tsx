@@ -1,6 +1,7 @@
+import type { JSX } from 'hono/jsx/jsx-runtime'
 import styles from './errorPage.module.css'
 
-export function BadRequestView() {
+export function BadRequestView(): JSX.Element {
   return (
     <main class={styles.errorPage}>
       <h1>リクエストを処理できません</h1>

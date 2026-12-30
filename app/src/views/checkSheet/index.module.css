@@ -1,0 +1,72 @@
+.checkSheet {
+  padding: 1rem;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+}
+
+.details dd {
+  margin: 0;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.items {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.items li {
+  padding-block: 0.5rem;
+  border-block-end: 1px solid #ddd;
+}
+
+.questions {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.questions li + li {
+  margin-block-start: 1rem;
+}
+
+.questions fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.questions legend {
+  padding: 0;
+}
+
+.choices {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #767676;
+}
+
+.option {
+  display: block;
+}
+
+.questions textarea {
+  display: block;
+  inline-size: 100%;
+  font: inherit;
+  resize: none;
+}
+
+@media (max-width: 40rem) {
+  .content {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}

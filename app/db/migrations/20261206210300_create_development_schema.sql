@@ -280,6 +280,7 @@ CREATE TABLE check_sheet_questions (
     parent_id uuid,
     parent_node_type varchar(32) GENERATED ALWAYS AS ('SECTION'::varchar(32)) STORED,
     node_type varchar(32) NOT NULL,
+    answer_type varchar(32),
     question text NOT NULL,
     description text,
     display_order integer NOT NULL,
@@ -291,11 +292,17 @@ CREATE TABLE check_sheet_questions (
         REFERENCES check_sheet_versions (tenant_id, id) ON DELETE CASCADE,
     CONSTRAINT check_sheet_questions_sheet_id_type_key
         UNIQUE (tenant_id, check_sheet_version_id, id, node_type),
+    CONSTRAINT check_sheet_questions_answer_type_key
+        UNIQUE (tenant_id, check_sheet_version_id, id, answer_type),
     CONSTRAINT check_sheet_questions_parent_fk
         FOREIGN KEY (tenant_id, check_sheet_version_id, parent_id, parent_node_type)
         REFERENCES check_sheet_questions (tenant_id, check_sheet_version_id, id, node_type),
     CONSTRAINT check_sheet_questions_node_type_check
         CHECK (node_type IN ('SECTION', 'QUESTION')),
+    CONSTRAINT check_sheet_questions_answer_type_check CHECK (
+        (node_type = 'SECTION' AND answer_type IS NULL)
+        OR (node_type = 'QUESTION' AND answer_type IS NOT NULL AND answer_type IN ('TEXT', 'SINGLE_CHOICE'))
+    ),
     CONSTRAINT check_sheet_questions_section_required_check
         CHECK (node_type = 'QUESTION' OR NOT required),
     CONSTRAINT check_sheet_questions_parent_check
@@ -305,6 +312,25 @@ CREATE TABLE check_sheet_questions (
     -- 親を持たない項目同士でも表示順の重複を防ぐ。
     CONSTRAINT check_sheet_questions_sibling_order_key
         UNIQUE NULLS NOT DISTINCT (tenant_id, check_sheet_version_id, parent_id, display_order)
+);
+
+-- 単一選択式の質問に属する選択肢と、補足欄の設定を保存する。
+CREATE TABLE check_sheet_question_options (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    check_sheet_version_id uuid NOT NULL,
+    question_id uuid NOT NULL,
+    question_answer_type varchar(32) GENERATED ALWAYS AS ('SINGLE_CHOICE'::varchar(32)) STORED,
+    label text NOT NULL CHECK (btrim(label) <> ''),
+    display_order integer NOT NULL CHECK (display_order > 0),
+    comment_mode varchar(16) NOT NULL DEFAULT 'NONE' CHECK (comment_mode IN ('NONE', 'OPTIONAL', 'REQUIRED')),
+    CONSTRAINT check_sheet_question_options_question_fk
+        FOREIGN KEY (tenant_id, check_sheet_version_id, question_id, question_answer_type)
+        REFERENCES check_sheet_questions (tenant_id, check_sheet_version_id, id, answer_type) ON DELETE CASCADE,
+    CONSTRAINT check_sheet_question_options_question_id_key
+        UNIQUE (tenant_id, check_sheet_version_id, question_id, id),
+    CONSTRAINT check_sheet_question_options_order_key
+        UNIQUE (tenant_id, check_sheet_version_id, question_id, display_order)
 );
 
 
@@ -419,6 +445,8 @@ CREATE INDEX check_sheet_run_groups_completed_by_idx
 -- 各実行のワークフローグループごとに、質問への回答、得点、完了状態を保存する。
 -- 同じ実行グループ内で、各質問への回答は1件までとする。
 -- 生成列 question_node_type により、回答先を同じ版内の質問に限定する。
+-- answer には自由記述の回答、または選択肢の補足を保存する。
+-- 選択の必須条件と補足欄の条件は、回答の保存・完了時にアプリケーションが検証する。
 CREATE TABLE check_sheet_answers (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
@@ -426,6 +454,7 @@ CREATE TABLE check_sheet_answers (
     run_group_id uuid NOT NULL,
     question_id uuid NOT NULL,
     question_node_type varchar(32) GENERATED ALWAYS AS ('QUESTION'::varchar(32)) STORED,
+    selected_option_id uuid,
     answered_by uuid NOT NULL,
     answer text,
     score numeric,
@@ -440,6 +469,9 @@ CREATE TABLE check_sheet_answers (
     CONSTRAINT check_sheet_answers_question_fk
         FOREIGN KEY (tenant_id, check_sheet_version_id, question_id, question_node_type)
         REFERENCES check_sheet_questions (tenant_id, check_sheet_version_id, id, node_type),
+    CONSTRAINT check_sheet_answers_selected_option_fk
+        FOREIGN KEY (tenant_id, check_sheet_version_id, question_id, selected_option_id)
+        REFERENCES check_sheet_question_options (tenant_id, check_sheet_version_id, question_id, id),
     CONSTRAINT check_sheet_answers_answered_by_fk
         FOREIGN KEY (tenant_id, answered_by)
         REFERENCES users (tenant_id, id),
@@ -473,6 +505,7 @@ DROP TABLE check_sheet_answers;
 DROP TABLE check_sheet_run_groups;
 DROP TABLE check_sheet_runs;
 DROP TABLE check_sheet_dispatches;
+DROP TABLE check_sheet_question_options;
 DROP TABLE check_sheet_questions;
 DROP TABLE check_sheet_group_condition_references;
 DROP TABLE check_sheet_group_condition_values;

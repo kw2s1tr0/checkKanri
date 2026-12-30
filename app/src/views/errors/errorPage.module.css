@@ -1,5 +1,5 @@
 .errorPage {
+  flex: 1;
   align-content: center;
-  min-block-size: 100svh;
   text-align: center;
 }

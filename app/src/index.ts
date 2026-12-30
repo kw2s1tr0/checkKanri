@@ -1,7 +1,13 @@
+import { existsSync } from 'node:fs'
 import { serve } from '@hono/node-server'
+import type { Hono } from 'hono'
 import { createApp } from '@/app'
 
-const app = createApp()
+if (existsSync('.env')) {
+  process.loadEnvFile('.env')
+}
+
+const app: Hono = createApp()
 
 if (import.meta.env.PROD) {
   serve({ fetch: app.fetch, port: 3000 })

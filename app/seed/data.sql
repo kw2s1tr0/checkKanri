@@ -114,9 +114,9 @@ BEGIN
     RETURNING id INTO work_section;
 
     INSERT INTO check_sheet_questions (
-        tenant_id, check_sheet_version_id, parent_id, node_type, question, display_order, required
+        tenant_id, check_sheet_version_id, parent_id, node_type, question, display_order, required, answer_type
     )
-    VALUES (demo_tenant, close_version, work_section, 'QUESTION', '入口を施錠しましたか？', 1, true)
+    VALUES (demo_tenant, close_version, work_section, 'QUESTION', '入口を施錠しましたか？', 1, true, 'TEXT')
     RETURNING id INTO lock_question;
 
     INSERT INTO check_sheet_dispatches (tenant_id, check_sheet_version_id, name, due_at, created_by)
@@ -143,3 +143,89 @@ BEGIN
     VALUES (demo_tenant, close_version, active_work_group, lock_question, store_clerk, '施錠済み');
 END;
 $seed$;
+
+-- 投入済みのデモにも、一覧と質問欄を試せる項目を追加する。
+DO $sample_items$
+DECLARE
+    demo_tenant constant uuid := '6a4d3140-bd73-4fd7-afdd-c85021fc322a';
+    close_version uuid;
+BEGIN
+    SELECT version.id INTO close_version
+    FROM check_sheets AS sheet
+    JOIN check_sheet_versions AS version ON version.check_sheet_id = sheet.id
+    WHERE sheet.tenant_id = demo_tenant
+      AND sheet.name = '閉店チェック'
+      AND version.version_number = 1
+    ORDER BY sheet.created_at, sheet.id
+    LIMIT 1;
+
+    IF close_version IS NULL THEN
+        RETURN;
+    END IF;
+
+    INSERT INTO check_sheet_questions (tenant_id, check_sheet_version_id, node_type, question, display_order)
+    VALUES
+        (demo_tenant, close_version, 'SECTION', '店内確認', 2),
+        (demo_tenant, close_version, 'SECTION', 'レジ締め', 3)
+    ON CONFLICT ON CONSTRAINT check_sheet_questions_sibling_order_key DO NOTHING;
+
+    INSERT INTO check_sheet_questions (
+        tenant_id, check_sheet_version_id, parent_id, node_type, question, display_order, required, answer_type
+    )
+    SELECT demo_tenant, close_version, parent.id, item.node_type, item.question,
+           item.display_order, item.required, item.answer_type
+    FROM (VALUES
+        ('戸締まり', 'SECTION', '裏口・搬入口', 2, false, NULL),
+        ('戸締まり', 'QUESTION', '窓の鍵を確認しましたか？', 3, true, 'TEXT'),
+        ('戸締まり', 'QUESTION', '防犯警備をセットしましたか？', 4, true, 'TEXT'),
+        ('戸締まり', 'QUESTION', '通用口を施錠しましたか？', 5, true, 'SINGLE_CHOICE'),
+        ('店内確認', 'SECTION', '客席', 1, false, NULL),
+        ('店内確認', 'QUESTION', '店内の照明を消しましたか？', 2, true, 'TEXT'),
+        ('店内確認', 'QUESTION', '空調の電源を切りましたか？', 3, true, 'TEXT'),
+        ('レジ締め', 'QUESTION', '売上を集計しましたか？', 1, true, 'TEXT'),
+        ('レジ締め', 'QUESTION', '現金を金庫に入れましたか？', 2, true, 'TEXT'),
+        ('レジ締め', 'QUESTION', 'レジ端末の電源を切りましたか？', 3, false, 'TEXT')
+    ) AS item(section, node_type, question, display_order, required, answer_type)
+    JOIN check_sheet_questions AS parent
+      ON parent.tenant_id = demo_tenant
+      AND parent.check_sheet_version_id = close_version
+      AND parent.parent_id IS NULL
+      AND parent.node_type = 'SECTION'
+      AND parent.question = item.section
+    ON CONFLICT ON CONSTRAINT check_sheet_questions_sibling_order_key DO NOTHING;
+
+    INSERT INTO check_sheet_questions (
+        tenant_id, check_sheet_version_id, parent_id, node_type, question, display_order, required, answer_type
+    )
+    SELECT demo_tenant, close_version, parent.id, 'QUESTION', item.question, item.display_order, true, 'TEXT'
+    FROM (VALUES
+        ('裏口・搬入口', '裏口を施錠しましたか？', 1),
+        ('裏口・搬入口', '搬入口のシャッターを閉めましたか？', 2),
+        ('客席', 'テーブルと椅子を片付けましたか？', 1),
+        ('客席', '忘れ物がないか確認しましたか？', 2)
+    ) AS item(section, question, display_order)
+    JOIN check_sheet_questions AS parent
+      ON parent.tenant_id = demo_tenant
+      AND parent.check_sheet_version_id = close_version
+      AND parent.parent_id IS NOT NULL
+      AND parent.node_type = 'SECTION'
+      AND parent.question = item.section
+    ON CONFLICT ON CONSTRAINT check_sheet_questions_sibling_order_key DO NOTHING;
+
+    INSERT INTO check_sheet_question_options (
+        tenant_id, check_sheet_version_id, question_id, label, display_order, comment_mode
+    )
+    SELECT demo_tenant, close_version, question.id, choice.label, choice.display_order, choice.comment_mode
+    FROM check_sheet_questions AS question
+    CROSS JOIN (VALUES
+        ('施錠済み', 1, 'NONE'),
+        ('未施錠', 2, 'REQUIRED'),
+        ('対象外', 3, 'OPTIONAL')
+    ) AS choice(label, display_order, comment_mode)
+    WHERE question.tenant_id = demo_tenant
+      AND question.check_sheet_version_id = close_version
+      AND question.answer_type = 'SINGLE_CHOICE'
+      AND question.question = '通用口を施錠しましたか？'
+    ON CONFLICT ON CONSTRAINT check_sheet_question_options_order_key DO NOTHING;
+END;
+$sample_items$;

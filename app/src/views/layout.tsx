@@ -1,4 +1,5 @@
 import type { Child } from 'hono/jsx'
+import type { JSX } from 'hono/jsx/jsx-runtime'
 import { Script, Stylesheet } from '@/views/components/Script'
 import { Header } from './header'
 import { Footer } from './footer'
@@ -8,7 +9,7 @@ type Props = {
   children?: Child
 }
 
-export function Layout({ title, children }: Props) {
+export function Layout({ title, children }: Props): JSX.Element {
   return (
     <html lang="ja">
       <head>
