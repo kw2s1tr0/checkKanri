@@ -27,6 +27,10 @@ export function createApp(): Hono {
     root: './dist/client',
     onFound: (_path: string, c: Context): void => c.header('Cache-Control', 'public, max-age=31536000, immutable'),
   }))
+  app.use('/images/*', serveStatic({
+    root: './dist/client',
+    onFound: (_path: string, c: Context): void => c.header('Cache-Control', 'no-cache'),
+  }))
 
   app.notFound(handleNotFound)
   app.onError(handleError)

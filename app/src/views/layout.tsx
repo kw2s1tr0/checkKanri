@@ -18,6 +18,8 @@ export function Layout({ title, children }: Props): JSX.Element {
         <title>{title}</title>
         <Stylesheet />
         <Script src="src/views/app.ts" />
+        <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
       </head>
       <body>
         <Header />
