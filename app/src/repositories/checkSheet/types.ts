@@ -2,6 +2,9 @@ export type CheckSheetRun = {
   sheetName: string
   dispatchName: string
   versionNumber: number
+  status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
+  /** 配布の共通締切。未設定なら `null`。 */
+  dueAt: Date | null
 }
 
 export type CheckSheetItem = {
@@ -21,9 +24,22 @@ export type CheckSheetOption = {
   commentMode: 'NONE' | 'OPTIONAL' | 'REQUIRED'
 }
 
+export type CheckSheetStage = {
+  id: string
+  name: string
+  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED'
+}
+
+export type CheckSheetStageAnswer = {
+  stageId: string
+  questionId: string
+  selectedOptionId: string | null
+  text: string | null
+}
+
 export interface CheckSheetRepository {
   /**
-   * 実行にひもづくシート名・配布名・版番号を取得する。
+   * 実行の表示情報と進捗状態、配布の締切を取得する。
    * @returns 実行情報。該当する実行がなければ `null`。
    */
   findRun(runId: string): Promise<CheckSheetRun | null>
@@ -36,6 +52,12 @@ export interface CheckSheetRepository {
    */
   findItems(runId: string, parentId?: string): Promise<CheckSheetItem[]>
 
-  /** 実行と同じテナント・版に属する、指定した質問の選択肢を表示順で取得する。 */
+  /** 未回答の工程も含め、指定した実行の工程を実施順で取得する。 */
+  findStages(runId: string): Promise<CheckSheetStage[]>
+
+  /** 実行と同じテナント・版から、指定した設問の選択肢を表示順で取得する。 */
   findOptions(runId: string, questionIds: string[]): Promise<CheckSheetOption[]>
+
+  /** 指定した実行の各工程から、指定した設問の保存済み回答を取得する。 */
+  findStageAnswers(runId: string, questionIds: string[]): Promise<CheckSheetStageAnswer[]>
 }

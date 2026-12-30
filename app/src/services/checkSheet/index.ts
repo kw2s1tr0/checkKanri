@@ -1,9 +1,10 @@
-import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun } from '@/repositories/checkSheet/types'
+import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun, CheckSheetStage, CheckSheetStageAnswer } from '@/repositories/checkSheet/types'
 import type { CheckSheetPageItem, CheckSheetRunPage, CheckSheetService } from './types'
 
 export function createCheckSheetService(repository: CheckSheetRepository): CheckSheetService {
   const service: CheckSheetService = {
     async getRunPage(runId: string, nodeId?: string): Promise<CheckSheetRunPage | null> {
+      // 実行情報と、表示する階層の直下にある項目を取得する。
       const run: CheckSheetRun | null = await repository.findRun(runId)
       if (!run) {
         return null
@@ -15,9 +16,29 @@ export function createCheckSheetService(repository: CheckSheetRepository): Check
         return null
       }
 
-      const questionIds: string[] = items.filter((item) => item.answerType === 'SINGLE_CHOICE').map((item) => item.id)
-      const options: CheckSheetOption[] = questionIds.length > 0 ? await repository.findOptions(runId, questionIds) : []
+      // この階層の設問に対する保存済み回答を取得する。
+      const questionIds: string[] = items.filter((item) => item.type === 'QUESTION').map((item) => item.id)
+      const hasQuestions: boolean = questionIds.length > 0
+      const stageAnswers: CheckSheetStageAnswer[] = hasQuestions ? await repository.findStageAnswers(runId, questionIds) : []
+      const answersByStage: Map<string, CheckSheetStageAnswer[]> = Map.groupBy(stageAnswers, (answer) => answer.stageId)
+
+      // セレクトの選択肢を作り、ひとまず先頭の工程を初期表示に使う。
+      const stages: CheckSheetStage[] = hasQuestions ? await repository.findStages(runId) : []
+      const pageStages: { id: string; name: string }[] = stages.map(({ id, name }) => ({ id, name }))
+      const initialStageId: string | null = pageStages[0]?.id ?? null
+
+      // ログインによる担当判定を導入するまでは、編集可能な実行の進行中の工程をすべて入力対象にする。
+      const inProgressStages: CheckSheetStage[] = stages.filter((stage) => stage.status === 'IN_PROGRESS')
+      const editableStageIds: string[] =
+        run.status === 'IN_PROGRESS' && (run.dueAt === null || Date.now() < run.dueAt.getTime())
+          ? inProgressStages.map((stage) => stage.id)
+          : []
+
+      // 選択肢を取得し、設問ごとにまとめる。
+      const options: CheckSheetOption[] = hasQuestions ? await repository.findOptions(runId, questionIds) : []
       const optionsByQuestion: Map<string, CheckSheetOption[]> = Map.groupBy(options, (option) => option.questionId)
+
+      // 各設問に選択肢と全工程の回答欄を用意し、保存済みの回答を初期値にする。
       const pageItems: CheckSheetPageItem[] = items.map(({ id, label, type, answerType, required }) => {
         const pageOptions: CheckSheetPageItem['options'] = (optionsByQuestion.get(id) ?? []).map(
           ({ id, label, commentMode }) => {
@@ -25,15 +46,29 @@ export function createCheckSheetService(repository: CheckSheetRepository): Check
             return pageOption
           },
         )
-        const pageItem: CheckSheetPageItem = { id, label, type, answerType, required, options: pageOptions }
+        const itemStages: CheckSheetPageItem['stages'] = type === 'QUESTION' ? stages.map(({ id: stageId, name }) => {
+          const answer: CheckSheetStageAnswer | undefined = answersByStage.get(stageId)?.find((row) => row.questionId === id)
+          const stage: CheckSheetPageItem['stages'][number] = {
+            id: stageId,
+            name,
+            selectedOptionId: answer?.selectedOptionId ?? null,
+            text: answer?.text ?? null,
+          }
+          return stage
+        }) : []
+        const pageItem: CheckSheetPageItem = { id, label, type, answerType, required, options: pageOptions, stages: itemStages }
         return pageItem
       })
 
+      // シート情報と上の階層へのリンクに使う ID を合わせて画面に渡す。
       const page: CheckSheetRunPage = {
         sheetName: run.sheetName,
         dispatchName: run.dispatchName,
         versionNumber: run.versionNumber,
         upNodeId: firstItem.parentParentId,
+        stages: pageStages,
+        initialStageId,
+        editableStageIds,
         items: pageItems,
       }
 

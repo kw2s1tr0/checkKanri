@@ -3,16 +3,11 @@ import { Script } from '@/views/components/Script'
 import type { CheckSheetRunViewProps, CheckSheetViewItem } from './types'
 import styles from './index.module.css'
 
-/** 直下の項目を表示し、一覧から別の階層や右欄の質問に移動できるようにする。 */
-export function CheckSheetRunView({
-  runId, parentId, sheetName, dispatchName, versionNumber, upNodeId, items,
-}: CheckSheetRunViewProps): JSX.Element {
-  const runPath = `/checkSheet/${runId}`
-  const upPath = upNodeId ? `${runPath}/${upNodeId}` : runPath
-  const questions: CheckSheetViewItem[] = items.filter((item) => item.type === 'QUESTION')
-
+/** シート情報と、現在の階層のチェック項目・回答欄を表示する。 */
+export function CheckSheetRunView(props: CheckSheetRunViewProps): JSX.Element {
+  const { sheetName, dispatchName, versionNumber } = props
   return (
-    <main class={styles.checkSheet}>
+    <main class={styles.checkSheet} hx-history="false">
       {/* シート名と、今回の実行が使う配布・版の情報 */}
       <h1>{sheetName}</h1>
       <dl class={styles.details}>
@@ -21,78 +16,128 @@ export function CheckSheetRunView({
         <dt>版番号</dt>
         <dd>{versionNumber}</dd>
       </dl>
-      <div class={styles.content}>
-        {/* 左欄。セクションは別階層へ、質問は右欄の該当箇所へ移動する。 */}
-        <nav aria-labelledby="check-sheet-items">
-          <h2 id="check-sheet-items">チェック項目</h2>
-          <ul class={styles.items}>
-            {/* シート直下では、上の階層に戻るリンクを表示しない。 */}
-            {parentId && <li><a href={upPath} aria-label="上の階層に戻る">..</a></li>}
-            {items.map((item) => (
+      <CheckSheetContentView {...props} />
+      {/* 差し替え後の設問でも工程切り替えと補足欄の表示を有効にする。 */}
+      <Script src="src/views/checkSheet/index.client.ts" />
+    </main>
+  )
+}
+
+/** 左右の欄をまとめて描画する。階層の移動ではこの部分を差し替える。 */
+export function CheckSheetContentView({
+  runId, parentId, upNodeId, stages, initialStageId, editableStageIds, items,
+}: CheckSheetRunViewProps): JSX.Element {
+  const runPath = `/checkSheet/${runId}`
+  const htmxRunPath = `/checkSheet/htmx/${runId}`
+  const upPath = upNodeId ? `${runPath}/${upNodeId}` : runPath
+  const htmxUpPath = upNodeId ? `${htmxRunPath}/${upNodeId}` : htmxRunPath
+  const questions: CheckSheetViewItem[] = items.filter((item) => item.type === 'QUESTION')
+
+  return (
+    <div id="check-sheet-content" class={styles.content}>
+      {/* 左欄。セクションは別階層へ、質問は右欄の該当箇所へ移動する。 */}
+      <nav aria-labelledby="check-sheet-items">
+        <h2 id="check-sheet-items">チェック項目</h2>
+        <ul class={styles.items}>
+          {/* シート直下では、上の階層に戻るリンクを表示しない。 */}
+          {parentId && (
+            <li>
+              <a href={upPath} hx-get={htmxUpPath} hx-push-url={upPath} hx-target="#check-sheet-content" hx-swap="outerHTML"
+                aria-label="上の階層に戻る">..</a>
+            </li>
+          )}
+          {items.map((item) => {
+            const itemPath: string = `${runPath}/${item.id}`
+            return (
               <li key={item.id}>
                 {item.type === 'SECTION' ? (
-                  <a href={`${runPath}/${item.id}`}>{item.label}</a>
+                  <a href={itemPath} hx-get={`${htmxRunPath}/${item.id}`} hx-push-url={itemPath} hx-target="#check-sheet-content" hx-swap="outerHTML">
+                    {item.label}
+                  </a>
                 ) : (
                   <a href={`#question-${item.id}`} aria-label={`質問 ${item.label}`}>
                     <span aria-hidden="true">? </span>{item.label}
                   </a>
                 )}
               </li>
-            ))}
-          </ul>
-        </nav>
-        {/* 右欄。現在の階層にある質問と回答欄を表示する。 */}
-        <section>
-          <h2>質問</h2>
-          {questions.length > 0 && (
-            <form method="post">
-              <ul class={styles.questions}>
-                {questions.map((question: CheckSheetViewItem): JSX.Element => {
-                  const answerName: string = `answer-${question.id}`
+            )
+          })}
+        </ul>
+      </nav>
+      {/* 右欄。現在の階層にある質問と回答欄を表示する。 */}
+      <section>
+        <h2>質問</h2>
+        {questions.length > 0 && (
+          <form method="post">
+            <ul class={styles.questions}>
+              {questions.map((question) => (
+                <li key={question.id} id={`question-${question.id}`}>
+                  <h3 class={styles.questionTitle}>{question.label}</h3>
+                  {/* この設問で表示する工程を選ぶ。 */}
+                  {stages.length > 0 && (
+                    <label>
+                      工程 <select data-stage-select="">
+                        {stages.map((stage) => (
+                          <option key={stage.id} value={stage.id} selected={stage.id === initialStageId}>{stage.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {/* 工程ごとに独立した入力欄を置き、記録済みの回答を初期値にする。 */}
+                  {question.stages.map((stage): JSX.Element => {
+                    // 設問と工程の ID を名前に含め、ラジオボタンを工程ごとにグループ化する。
+                    const answerName: string = `answer-${question.id}-${stage.id}`
+                    const commentName: string = `comment-${question.id}-${stage.id}`
+                    const singleChoice: boolean = question.answerType === 'SINGLE_CHOICE'
+                    const visible: boolean = stage.id === initialStageId
+                    const editable: boolean = editableStageIds.includes(stage.id)
 
-                  return (
-                    <li key={question.id} id={`question-${question.id}`}>
-                      {question.answerType === 'SINGLE_CHOICE' ? (
-                        <fieldset data-answer-options="">
-                          {/* 単一選択。質問ごとに同じ name を使い、選択を一つに絞る。 */}
-                          <legend>{question.label}</legend>
+                    return (
+                      <fieldset key={stage.id} data-stage-id={stage.id} data-editable-stage={editable ? '' : undefined}
+                        data-answer-options={singleChoice ? '' : undefined} hidden={!visible} disabled={!visible || !editable}
+                        aria-label={`${question.label} ${stage.name}の回答`}>
+                        {/* 回答形式に合わせて、選択肢または自由記述の入力欄を表示する。 */}
+                        {singleChoice ? (
                           <div class={styles.choices}>
-                            {question.options.map((option) => (
-                              <div key={option.id}>
-                                <label class={styles.option}>
-                                  <input type="radio" name={answerName} value={option.id} required={question.required} />
-                                  {option.label}
-                                </label>
-                                {/* 補足のラベルと必須属性は、選択肢の設定から決める。 */}
-                                {option.commentMode !== 'NONE' && (
-                                  <label data-answer-comment={option.id} hidden>
-                                    補足<span>{option.commentMode === 'REQUIRED' ? '（必須）' : '（任意）'}</span>
-                                    <textarea name={`comment-${question.id}`} rows={3}
-                                      required={option.commentMode === 'REQUIRED'} disabled />
+                            {question.options.map((option) => {
+                              const selected: boolean = stage.selectedOptionId === option.id
+
+                              return (
+                                <div key={option.id}>
+                                  <label class={styles.option}>
+                                    <input type="radio" name={answerName} value={option.id}
+                                      checked={selected} required={question.required} />
+                                    {option.label}
                                   </label>
-                                )}
-                              </div>
-                            ))}
+                                  {/* 補足は記録済みの選択肢の欄にだけ入れる。 */}
+                                  {option.commentMode !== 'NONE' && (
+                                    <label data-answer-comment={option.id} hidden={!selected}>
+                                      補足<span>{option.commentMode === 'REQUIRED' ? '（必須）' : '（任意）'}</span>
+                                      <textarea name={commentName} rows={3}
+                                        required={option.commentMode === 'REQUIRED'} disabled={!selected}>
+                                        {'\n'}{selected ? stage.text : null}
+                                      </textarea>
+                                    </label>
+                                  )}
+                                </div>
+                              )
+                            })}
                           </div>
-                        </fieldset>
-                      ) : (
-                        <label>
-                          {/* 自由記述の回答欄 */}
-                          {question.label}
-                          <textarea name={answerName} rows={3} required={question.required} />
-                        </label>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            </form>
-          )}
-        </section>
-      </div>
-      {questions.some((item) => item.answerType === 'SINGLE_CHOICE') && (
-        <Script src="src/views/checkSheet/index.client.ts" />
-      )}
-    </main>
+                        ) : (
+                          <textarea name={answerName} rows={3} required={question.required}
+                            aria-label={`${question.label} ${stage.name}の回答`}>
+                            {'\n'}{stage.text}
+                          </textarea>
+                        )}
+                      </fieldset>
+                    )
+                  })}
+                </li>
+              ))}
+            </ul>
+          </form>
+        )}
+      </section>
+    </div>
   )
 }

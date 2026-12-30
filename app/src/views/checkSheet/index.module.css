@@ -37,6 +37,11 @@
   margin-block-start: 1rem;
 }
 
+.questionTitle {
+  margin: 0 0 0.5rem;
+  font: inherit;
+}
+
 .questions fieldset {
   min-inline-size: 0;
   margin: 0;

@@ -5,6 +5,7 @@ export type CheckSheetViewItem = {
   answerType: 'TEXT' | 'SINGLE_CHOICE' | null
   required: boolean
   options: { id: string; label: string; commentMode: 'NONE' | 'OPTIONAL' | 'REQUIRED' }[]
+  stages: { id: string; name: string; selectedOptionId: string | null; text: string | null }[]
 }
 
 export type CheckSheetRunViewProps = {
@@ -14,5 +15,8 @@ export type CheckSheetRunViewProps = {
   dispatchName: string
   versionNumber: number
   upNodeId: string | null
+  stages: { id: string; name: string }[]
+  initialStageId: string | null
+  editableStageIds: string[]
   items: CheckSheetViewItem[]
 }

@@ -1,5 +1,5 @@
 import type { Sql } from 'postgres'
-import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun } from './types'
+import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun, CheckSheetStage, CheckSheetStageAnswer } from './types'
 
 export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
   return {
@@ -7,7 +7,9 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
       const [run] = await db<[CheckSheetRun?]>`
         SELECT sheet.name AS "sheetName",
                dispatch.name AS "dispatchName",
-               version.version_number AS "versionNumber"
+               version.version_number AS "versionNumber",
+               run.status,
+               dispatch.due_at AS "dueAt"
         FROM check_sheet_runs AS run
         JOIN check_sheet_dispatches AS dispatch
           ON dispatch.tenant_id = run.tenant_id
@@ -46,6 +48,21 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
       return [...rows]
     },
 
+    async findStages(runId: string): Promise<CheckSheetStage[]> {
+      const rows = await db<CheckSheetStage[]>`
+        SELECT stage.id, workflow.name, stage.status
+        FROM check_sheet_run_groups AS stage
+        JOIN check_sheet_groups AS workflow
+          ON workflow.tenant_id = stage.tenant_id
+          AND workflow.check_sheet_version_id = stage.check_sheet_version_id
+          AND workflow.id = stage.group_id
+        WHERE stage.run_id = ${runId}
+        ORDER BY workflow.execution_order
+      `
+
+      return [...rows]
+    },
+
     async findOptions(runId: string, questionIds: string[]): Promise<CheckSheetOption[]> {
       const rows = await db<CheckSheetOption[]>`
         SELECT option.id, option.question_id AS "questionId", option.label,
@@ -57,6 +74,23 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         WHERE run.id = ${runId}
           AND option.question_id = ANY(${questionIds}::uuid[])
         ORDER BY option.display_order
+      `
+
+      return [...rows]
+    },
+
+    async findStageAnswers(runId: string, questionIds: string[]): Promise<CheckSheetStageAnswer[]> {
+      const rows = await db<CheckSheetStageAnswer[]>`
+        SELECT stage.id AS "stageId",
+               answer.question_id AS "questionId", answer.selected_option_id AS "selectedOptionId",
+               answer.answer AS text
+        FROM check_sheet_run_groups AS stage
+        JOIN check_sheet_answers AS answer
+          ON answer.tenant_id = stage.tenant_id
+          AND answer.check_sheet_version_id = stage.check_sheet_version_id
+          AND answer.run_group_id = stage.id
+        WHERE stage.run_id = ${runId}
+          AND answer.question_id = ANY(${questionIds}::uuid[])
       `
 
       return [...rows]
