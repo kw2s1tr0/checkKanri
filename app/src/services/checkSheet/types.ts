@@ -11,7 +11,6 @@ export type CheckSheetPageItem = {
 export type CheckSheetRunPage = {
   sheetName: string
   dispatchName: string
-  versionNumber: number
   upNodeId: string | null
   stages: { id: string; name: string }[]
   initialStageId: string | null

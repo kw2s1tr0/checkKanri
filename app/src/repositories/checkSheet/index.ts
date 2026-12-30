@@ -9,8 +9,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
                COALESCE(target_user.name, target_org.name) AS "targetName", run.status
         FROM check_sheet_runs AS run
         JOIN check_sheet_dispatches AS dispatch ON dispatch.id = run.dispatch_id
-        JOIN check_sheet_versions AS version ON version.id = run.check_sheet_version_id
-        JOIN check_sheets AS sheet ON sheet.id = version.check_sheet_id
+        JOIN check_sheets AS sheet ON sheet.id = dispatch.check_sheet_id
         LEFT JOIN users AS target_user ON target_user.id = run.target_user_id
         LEFT JOIN master_values AS target_org ON target_org.id = run.target_org_value_id
         ORDER BY run.created_at DESC, run.id
@@ -23,17 +22,11 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
       const [run] = await db<[CheckSheetRun?]>`
         SELECT sheet.name AS "sheetName",
                dispatch.name AS "dispatchName",
-               version.version_number AS "versionNumber",
                run.status,
                dispatch.due_at AS "dueAt"
         FROM check_sheet_runs AS run
-        JOIN check_sheet_dispatches AS dispatch
-          ON dispatch.check_sheet_version_id = run.check_sheet_version_id
-          AND dispatch.id = run.dispatch_id
-        JOIN check_sheet_versions AS version
-          ON version.id = run.check_sheet_version_id
-        JOIN check_sheets AS sheet
-          ON sheet.id = version.check_sheet_id
+        JOIN check_sheet_dispatches AS dispatch ON dispatch.id = run.dispatch_id
+        JOIN check_sheets AS sheet ON sheet.id = dispatch.check_sheet_id
         WHERE run.id = ${runId}
       `
 
@@ -47,9 +40,9 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
                parent.parent_id AS "parentParentId"
         FROM check_sheet_runs AS run
         JOIN check_sheet_questions AS item
-          ON item.check_sheet_version_id = run.check_sheet_version_id
+          ON item.dispatch_id = run.dispatch_id
         LEFT JOIN check_sheet_questions AS parent
-          ON parent.check_sheet_version_id = item.check_sheet_version_id
+          ON parent.dispatch_id = item.dispatch_id
           AND parent.id = item.parent_id
         WHERE run.id = ${runId}
           AND item.parent_id IS NOT DISTINCT FROM ${parentId ?? null}
@@ -64,7 +57,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         SELECT stage.id, workflow.name, stage.status
         FROM check_sheet_run_groups AS stage
         JOIN check_sheet_groups AS workflow
-          ON workflow.check_sheet_version_id = stage.check_sheet_version_id
+          ON workflow.dispatch_id = stage.dispatch_id
           AND workflow.id = stage.group_id
         WHERE stage.run_id = ${runId}
         ORDER BY workflow.execution_order
@@ -79,7 +72,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
                option.comment_mode AS "commentMode"
         FROM check_sheet_runs AS run
         JOIN check_sheet_question_options AS option
-          ON option.check_sheet_version_id = run.check_sheet_version_id
+          ON option.dispatch_id = run.dispatch_id
         WHERE run.id = ${runId}
           AND option.question_id = ANY(${questionIds}::uuid[])
         ORDER BY option.display_order
@@ -95,7 +88,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
                answer.answer AS text
         FROM check_sheet_run_groups AS stage
         JOIN check_sheet_answers AS answer
-          ON answer.check_sheet_version_id = stage.check_sheet_version_id
+          ON answer.dispatch_id = stage.dispatch_id
           AND answer.run_group_id = stage.id
         WHERE stage.run_id = ${runId}
           AND answer.question_id = ANY(${questionIds}::uuid[])

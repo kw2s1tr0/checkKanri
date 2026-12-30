@@ -70,7 +70,6 @@ export function createCheckSheetService(repository: CheckSheetRepository): Check
       const page: CheckSheetRunPage = {
         sheetName: run.sheetName,
         dispatchName: run.dispatchName,
-        versionNumber: run.versionNumber,
         upNodeId: firstItem.parentParentId,
         stages: pageStages,
         initialStageId,

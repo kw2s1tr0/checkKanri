@@ -74,7 +74,7 @@ CREATE TABLE user_master_values (
 CREATE INDEX user_master_values_value_idx
     ON user_master_values (master_value_id, user_id);
 
--- チェックシートと版
+-- チェックシートと配布
 
 -- 社内で再利用できるチェックシートの定義。
 CREATE TABLE check_sheets (
@@ -107,41 +107,44 @@ CREATE TABLE check_sheet_admins (
 CREATE INDEX check_sheet_admins_user_idx
     ON check_sheet_admins (user_id);
 
-CREATE TABLE check_sheet_versions (
+-- 配布ごとに設問・担当グループを定め、配下の実行に共通の締切を持つ。
+-- たとえば全店舗への配布は1件、実行は店舗ごとに1件作成する。締切未設定の場合、due_at は NULL。
+CREATE TABLE check_sheet_dispatches (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     check_sheet_id uuid NOT NULL,
-    version_number integer NOT NULL CHECK (version_number > 0),
+    name varchar(255) NOT NULL,
+    due_at timestamptz,
+    created_by uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT check_sheet_versions_sheet_fk
-        FOREIGN KEY (check_sheet_id)
-        REFERENCES check_sheets (id) ON DELETE CASCADE,
-    CONSTRAINT check_sheet_versions_sheet_number_key
-        UNIQUE (check_sheet_id, version_number)
+    CONSTRAINT check_sheet_dispatches_sheet_fk
+        FOREIGN KEY (check_sheet_id) REFERENCES check_sheets (id),
+    CONSTRAINT check_sheet_dispatches_creator_fk
+        FOREIGN KEY (created_by) REFERENCES users (id)
 );
 
--- 版ごとの担当グループと条件
+-- 配布ごとの担当グループと条件
 
--- 版ごとに作業・確認の担当グループを定義し、実行順に処理する。
+-- 配布ごとに作業・確認の担当グループを定義し、実行順に処理する。
 CREATE TABLE check_sheet_groups (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    check_sheet_version_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
     name varchar(255) NOT NULL,
     membership_type varchar(32) NOT NULL,
     execution_order integer NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT check_sheet_groups_version_fk
-        FOREIGN KEY (check_sheet_version_id)
-        REFERENCES check_sheet_versions (id) ON DELETE CASCADE,
-    CONSTRAINT check_sheet_groups_version_id_key
-        UNIQUE (check_sheet_version_id, id),
+    CONSTRAINT check_sheet_groups_dispatch_fk
+        FOREIGN KEY (dispatch_id)
+        REFERENCES check_sheet_dispatches (id) ON DELETE CASCADE,
+    CONSTRAINT check_sheet_groups_dispatch_id_key
+        UNIQUE (dispatch_id, id),
     CONSTRAINT check_sheet_groups_membership_type_check
         CHECK (membership_type IN ('STATIC', 'DYNAMIC')),
     CONSTRAINT check_sheet_groups_order_check CHECK (execution_order > 0)
 );
 
 CREATE UNIQUE INDEX check_sheet_groups_workflow_order_key
-    ON check_sheet_groups (check_sheet_version_id, execution_order);
+    ON check_sheet_groups (dispatch_id, execution_order);
 
 -- 固定方式（STATIC）のグループに個別指定された業務ユーザーを紐づける。
 -- 登録先が固定方式のグループであることはアプリケーションで検証する。
@@ -224,10 +227,10 @@ CREATE TABLE check_sheet_group_condition_references (
 
 -- チェックシートを構成するセクションと質問を、表示順や必須設定とともに保存する。
 -- セクションの下にはセクションや質問を配置できる。間接的な循環参照はアプリケーションで防ぐ。
--- 親を指定する場合は、同じ版内のセクションに限る。
+-- 親を指定する場合は、同じ配布内のセクションに限る。
 CREATE TABLE check_sheet_questions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    check_sheet_version_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
     parent_id uuid,
     parent_node_type varchar(32) GENERATED ALWAYS AS ('SECTION'::varchar(32)) STORED,
     node_type varchar(32) NOT NULL,
@@ -238,16 +241,16 @@ CREATE TABLE check_sheet_questions (
     required boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT check_sheet_questions_version_fk
-        FOREIGN KEY (check_sheet_version_id)
-        REFERENCES check_sheet_versions (id) ON DELETE CASCADE,
-    CONSTRAINT check_sheet_questions_sheet_id_type_key
-        UNIQUE (check_sheet_version_id, id, node_type),
+    CONSTRAINT check_sheet_questions_dispatch_fk
+        FOREIGN KEY (dispatch_id)
+        REFERENCES check_sheet_dispatches (id) ON DELETE CASCADE,
+    CONSTRAINT check_sheet_questions_dispatch_id_type_key
+        UNIQUE (dispatch_id, id, node_type),
     CONSTRAINT check_sheet_questions_answer_type_key
-        UNIQUE (check_sheet_version_id, id, answer_type),
+        UNIQUE (dispatch_id, id, answer_type),
     CONSTRAINT check_sheet_questions_parent_fk
-        FOREIGN KEY (check_sheet_version_id, parent_id, parent_node_type)
-        REFERENCES check_sheet_questions (check_sheet_version_id, id, node_type),
+        FOREIGN KEY (dispatch_id, parent_id, parent_node_type)
+        REFERENCES check_sheet_questions (dispatch_id, id, node_type),
     CONSTRAINT check_sheet_questions_node_type_check
         CHECK (node_type IN ('SECTION', 'QUESTION')),
     CONSTRAINT check_sheet_questions_answer_type_check CHECK (
@@ -262,52 +265,33 @@ CREATE TABLE check_sheet_questions (
         CHECK (display_order > 0),
     -- 親を持たない項目同士でも表示順の重複を防ぐ。
     CONSTRAINT check_sheet_questions_sibling_order_key
-        UNIQUE NULLS NOT DISTINCT (check_sheet_version_id, parent_id, display_order)
+        UNIQUE NULLS NOT DISTINCT (dispatch_id, parent_id, display_order)
 );
 
 -- 単一選択式の質問に属する選択肢と、補足欄の設定を保存する。
 CREATE TABLE check_sheet_question_options (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    check_sheet_version_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
     question_id uuid NOT NULL,
     question_answer_type varchar(32) GENERATED ALWAYS AS ('SINGLE_CHOICE'::varchar(32)) STORED,
     label text NOT NULL CHECK (btrim(label) <> ''),
     display_order integer NOT NULL CHECK (display_order > 0),
     comment_mode varchar(16) NOT NULL DEFAULT 'NONE' CHECK (comment_mode IN ('NONE', 'OPTIONAL', 'REQUIRED')),
     CONSTRAINT check_sheet_question_options_question_fk
-        FOREIGN KEY (check_sheet_version_id, question_id, question_answer_type)
-        REFERENCES check_sheet_questions (check_sheet_version_id, id, answer_type) ON DELETE CASCADE,
+        FOREIGN KEY (dispatch_id, question_id, question_answer_type)
+        REFERENCES check_sheet_questions (dispatch_id, id, answer_type) ON DELETE CASCADE,
     CONSTRAINT check_sheet_question_options_question_id_key
-        UNIQUE (check_sheet_version_id, question_id, id),
+        UNIQUE (dispatch_id, question_id, id),
     CONSTRAINT check_sheet_question_options_order_key
-        UNIQUE (check_sheet_version_id, question_id, display_order)
+        UNIQUE (dispatch_id, question_id, display_order)
 );
 
-
--- 1回の配布で使う版と、配下の実行に共通の締切を保存する。
--- たとえば全店舗への配布は1件、実行は店舗ごとに1件作成する。締切未設定の場合、due_at は NULL。
-CREATE TABLE check_sheet_dispatches (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    check_sheet_version_id uuid NOT NULL,
-    name varchar(255) NOT NULL,
-    due_at timestamptz,
-    created_by uuid NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT check_sheet_dispatches_version_fk
-        FOREIGN KEY (check_sheet_version_id)
-        REFERENCES check_sheet_versions (id),
-    CONSTRAINT check_sheet_dispatches_creator_fk
-        FOREIGN KEY (created_by) REFERENCES users (id),
-    CONSTRAINT check_sheet_dispatches_version_id_key
-        UNIQUE (check_sheet_version_id, id)
-);
 
 -- 対象ごとの実行名、進捗、開始・完了日時を保存する。
--- 各実行は配布と同じ版を使い、同じ配布内では対象ユーザー・組織ごとに1件まで作成できる。
--- 実行で使われた版の編集可否はアプリケーションで検証する。
+-- 同じ配布内では対象ユーザー・組織ごとに1件まで作成できる。
+-- 進行中・完了済みの実行がある配布の設問や工程の編集制限は、アプリケーションで検証する。
 CREATE TABLE check_sheet_runs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    check_sheet_version_id uuid NOT NULL,
     dispatch_id uuid NOT NULL,
     name varchar(255) NOT NULL,
     status varchar(32) NOT NULL DEFAULT 'DRAFT',
@@ -319,13 +303,12 @@ CREATE TABLE check_sheet_runs (
     target_user_id uuid,
     target_org_value_id uuid,
     CONSTRAINT check_sheet_runs_dispatch_fk
-        FOREIGN KEY (check_sheet_version_id, dispatch_id)
-        REFERENCES check_sheet_dispatches (check_sheet_version_id, id),
+        FOREIGN KEY (dispatch_id) REFERENCES check_sheet_dispatches (id),
     CONSTRAINT check_sheet_runs_creator_fk
         FOREIGN KEY (created_by)
         REFERENCES users (id),
-    CONSTRAINT check_sheet_runs_sheet_id_key
-        UNIQUE (check_sheet_version_id, id),
+    CONSTRAINT check_sheet_runs_dispatch_id_key
+        UNIQUE (dispatch_id, id),
     CONSTRAINT check_sheet_runs_target_user_fk
         FOREIGN KEY (target_user_id) REFERENCES users (id),
     CONSTRAINT check_sheet_runs_target_org_fk
@@ -353,10 +336,10 @@ CREATE INDEX check_sheet_runs_target_org_idx
     ON check_sheet_runs (target_org_value_id) WHERE target_org_value_id IS NOT NULL;
 
 -- 実行ごとに、各ワークフローグループの進捗と完了者・完了日時を保存する。
--- 参照先は同じ版内のワークフローグループに限る。
+-- 参照先は同じ配布内のワークフローグループに限る。
 CREATE TABLE check_sheet_run_groups (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    check_sheet_version_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
     run_id uuid NOT NULL,
     group_id uuid NOT NULL,
     status varchar(32) NOT NULL DEFAULT 'PENDING',
@@ -365,18 +348,18 @@ CREATE TABLE check_sheet_run_groups (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT check_sheet_run_groups_run_fk
-        FOREIGN KEY (check_sheet_version_id, run_id)
-        REFERENCES check_sheet_runs (check_sheet_version_id, id) ON DELETE CASCADE,
+        FOREIGN KEY (dispatch_id, run_id)
+        REFERENCES check_sheet_runs (dispatch_id, id) ON DELETE CASCADE,
     CONSTRAINT check_sheet_run_groups_group_fk
-        FOREIGN KEY (check_sheet_version_id, group_id)
-        REFERENCES check_sheet_groups (check_sheet_version_id, id),
+        FOREIGN KEY (dispatch_id, group_id)
+        REFERENCES check_sheet_groups (dispatch_id, id),
     CONSTRAINT check_sheet_run_groups_completed_by_fk
         FOREIGN KEY (completed_by)
         REFERENCES users (id),
-    CONSTRAINT check_sheet_run_groups_sheet_id_key
-        UNIQUE (check_sheet_version_id, id),
+    CONSTRAINT check_sheet_run_groups_dispatch_id_key
+        UNIQUE (dispatch_id, id),
     CONSTRAINT check_sheet_run_groups_run_group_key
-        UNIQUE (check_sheet_version_id, run_id, group_id),
+        UNIQUE (dispatch_id, run_id, group_id),
     CONSTRAINT check_sheet_run_groups_status_check CHECK (
         (status IN ('PENDING', 'IN_PROGRESS') AND completed_by IS NULL AND completed_at IS NULL)
         OR (status = 'COMPLETED' AND completed_by IS NOT NULL AND completed_at IS NOT NULL)
@@ -384,19 +367,19 @@ CREATE TABLE check_sheet_run_groups (
 );
 
 CREATE INDEX check_sheet_run_groups_group_idx
-    ON check_sheet_run_groups (check_sheet_version_id, group_id);
+    ON check_sheet_run_groups (dispatch_id, group_id);
 
 CREATE INDEX check_sheet_run_groups_completed_by_idx
     ON check_sheet_run_groups (completed_by);
 
 -- 各実行のワークフローグループごとに、質問への回答、得点、完了状態を保存する。
 -- 同じ実行グループ内で、各質問への回答は1件までとする。
--- 生成列 question_node_type により、回答先を同じ版内の質問に限定する。
+-- 生成列 question_node_type により、回答先を同じ配布内の質問に限定する。
 -- answer には自由記述の回答、または選択肢の補足を保存する。
 -- 選択の必須条件と補足欄の条件は、回答の保存・完了時にアプリケーションが検証する。
 CREATE TABLE check_sheet_answers (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    check_sheet_version_id uuid NOT NULL,
+    dispatch_id uuid NOT NULL,
     run_group_id uuid NOT NULL,
     question_id uuid NOT NULL,
     question_node_type varchar(32) GENERATED ALWAYS AS ('QUESTION'::varchar(32)) STORED,
@@ -410,14 +393,14 @@ CREATE TABLE check_sheet_answers (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT check_sheet_answers_run_group_fk
-        FOREIGN KEY (check_sheet_version_id, run_group_id)
-        REFERENCES check_sheet_run_groups (check_sheet_version_id, id) ON DELETE CASCADE,
+        FOREIGN KEY (dispatch_id, run_group_id)
+        REFERENCES check_sheet_run_groups (dispatch_id, id) ON DELETE CASCADE,
     CONSTRAINT check_sheet_answers_question_fk
-        FOREIGN KEY (check_sheet_version_id, question_id, question_node_type)
-        REFERENCES check_sheet_questions (check_sheet_version_id, id, node_type),
+        FOREIGN KEY (dispatch_id, question_id, question_node_type)
+        REFERENCES check_sheet_questions (dispatch_id, id, node_type),
     CONSTRAINT check_sheet_answers_selected_option_fk
-        FOREIGN KEY (check_sheet_version_id, question_id, selected_option_id)
-        REFERENCES check_sheet_question_options (check_sheet_version_id, question_id, id),
+        FOREIGN KEY (dispatch_id, question_id, selected_option_id)
+        REFERENCES check_sheet_question_options (dispatch_id, question_id, id),
     CONSTRAINT check_sheet_answers_answered_by_fk
         FOREIGN KEY (answered_by)
         REFERENCES users (id),
@@ -425,7 +408,7 @@ CREATE TABLE check_sheet_answers (
         FOREIGN KEY (completed_by)
         REFERENCES users (id),
     CONSTRAINT check_sheet_answers_run_group_question_key
-        UNIQUE (check_sheet_version_id, run_group_id, question_id),
+        UNIQUE (dispatch_id, run_group_id, question_id),
     CONSTRAINT check_sheet_answers_status_check CHECK (
         (status = 'DRAFT' AND completed_at IS NULL AND completed_by IS NULL)
         OR (status = 'COMPLETED' AND completed_at IS NOT NULL AND completed_by IS NOT NULL)
@@ -433,7 +416,7 @@ CREATE TABLE check_sheet_answers (
 );
 
 CREATE INDEX check_sheet_answers_question_idx
-    ON check_sheet_answers (check_sheet_version_id, question_id);
+    ON check_sheet_answers (dispatch_id, question_id);
 
 CREATE INDEX check_sheet_answers_answered_by_idx
     ON check_sheet_answers (answered_by);
@@ -450,7 +433,6 @@ CREATE INDEX check_sheet_answers_completed_by_idx
 DROP TABLE check_sheet_answers;
 DROP TABLE check_sheet_run_groups;
 DROP TABLE check_sheet_runs;
-DROP TABLE check_sheet_dispatches;
 DROP TABLE check_sheet_question_options;
 DROP TABLE check_sheet_questions;
 DROP TABLE check_sheet_group_condition_references;
@@ -458,7 +440,7 @@ DROP TABLE check_sheet_group_condition_values;
 DROP TABLE check_sheet_group_conditions;
 DROP TABLE check_sheet_group_members;
 DROP TABLE check_sheet_groups;
-DROP TABLE check_sheet_versions;
+DROP TABLE check_sheet_dispatches;
 DROP TABLE check_sheet_admins;
 DROP TABLE check_sheets;
 DROP TABLE user_master_values;

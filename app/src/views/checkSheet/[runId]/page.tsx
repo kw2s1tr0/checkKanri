@@ -5,16 +5,14 @@ import styles from './page.module.css'
 
 /** シート情報と、現在の階層のチェック項目・回答欄を表示する。 */
 export function CheckSheetRunView(props: CheckSheetRunViewProps): JSX.Element {
-  const { sheetName, dispatchName, versionNumber } = props
+  const { sheetName, dispatchName } = props
   return (
     <main class={styles.checkSheet} hx-history="false">
-      {/* シート名と、今回の実行が使う配布・版の情報 */}
+      {/* シート名と、今回の実行が使う配布の情報 */}
       <h1>{sheetName}</h1>
       <dl class={styles.details}>
         <dt>配布名</dt>
         <dd>{dispatchName}</dd>
-        <dt>版番号</dt>
-        <dd>{versionNumber}</dd>
       </dl>
       <CheckSheetContentView {...props} />
       {/* 差し替え後の設問でも工程切り替えと補足欄の表示を有効にする。 */}

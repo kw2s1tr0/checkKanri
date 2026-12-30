@@ -1,7 +1,6 @@
 export type CheckSheetRun = {
   sheetName: string
   dispatchName: string
-  versionNumber: number
   status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
   /** 配布の共通締切。未設定なら `null`。 */
   dueAt: Date | null
@@ -56,7 +55,7 @@ export interface CheckSheetRepository {
   findRun(runId: string): Promise<CheckSheetRun | null>
 
   /**
-   * 実行と同じ版にある直下の項目を表示順で取得する。
+   * 実行と同じ配布にある直下の項目を表示順で取得する。
    * @param runId 項目の取得範囲を決める実行 ID。
    * @param parentId 親の項目 ID。省略するとシート直下を取得する。
    * @returns 直下の項目。該当する子がなければ空配列。
@@ -66,7 +65,7 @@ export interface CheckSheetRepository {
   /** 未回答の工程も含め、指定した実行の工程を実施順で取得する。 */
   findStages(runId: string): Promise<CheckSheetStage[]>
 
-  /** 実行と同じ版から、指定した設問の選択肢を表示順で取得する。 */
+  /** 実行と同じ配布から、指定した設問の選択肢を表示順で取得する。 */
   findOptions(runId: string, questionIds: string[]): Promise<CheckSheetOption[]>
 
   /** 指定した実行の各工程から、指定した設問の保存済み回答を取得する。 */
