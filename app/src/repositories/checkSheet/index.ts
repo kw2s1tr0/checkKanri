@@ -1,8 +1,24 @@
 import type { Sql } from 'postgres'
-import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun, CheckSheetStage, CheckSheetStageAnswer } from './types'
+import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun, CheckSheetRunListRow, CheckSheetStage, CheckSheetStageAnswer } from './types'
 
 export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
   return {
+    async findRuns(): Promise<CheckSheetRunListRow[]> {
+      const rows = await db<CheckSheetRunListRow[]>`
+        SELECT run.id, sheet.name AS "sheetName", dispatch.name AS "dispatchName",
+               COALESCE(target_user.name, target_org.name) AS "targetName", run.status
+        FROM check_sheet_runs AS run
+        JOIN check_sheet_dispatches AS dispatch ON dispatch.id = run.dispatch_id
+        JOIN check_sheet_versions AS version ON version.id = run.check_sheet_version_id
+        JOIN check_sheets AS sheet ON sheet.id = version.check_sheet_id
+        LEFT JOIN users AS target_user ON target_user.id = run.target_user_id
+        LEFT JOIN master_values AS target_org ON target_org.id = run.target_org_value_id
+        ORDER BY run.created_at DESC, run.id
+      `
+
+      return [...rows]
+    },
+
     async findRun(runId: string): Promise<CheckSheetRun | null> {
       const [run] = await db<[CheckSheetRun?]>`
         SELECT sheet.name AS "sheetName",

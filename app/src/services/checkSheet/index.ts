@@ -1,8 +1,18 @@
-import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun, CheckSheetStage, CheckSheetStageAnswer } from '@/repositories/checkSheet/types'
-import type { CheckSheetPageItem, CheckSheetRunPage, CheckSheetService } from './types'
+import * as answerEditingService from '@/domain/checkSheet/service'
+import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun, CheckSheetRunListRow, CheckSheetStage, CheckSheetStageAnswer } from '@/repositories/checkSheet/types'
+import type { CheckSheetPageItem, CheckSheetRunListItem, CheckSheetRunPage, CheckSheetService } from './types'
 
 export function createCheckSheetService(repository: CheckSheetRepository): CheckSheetService {
   const service: CheckSheetService = {
+    async getRunList(): Promise<CheckSheetRunListItem[]> {
+      const rows: CheckSheetRunListRow[] = await repository.findRuns()
+      const runs: CheckSheetRunListItem[] = rows.map(({ id, sheetName, dispatchName, targetName, status }) => {
+        const run: CheckSheetRunListItem = { id, sheetName, dispatchName, targetName, status }
+        return run
+      })
+      return runs
+    },
+
     async getRunPage(runId: string, nodeId?: string): Promise<CheckSheetRunPage | null> {
       // 実行情報と、表示する階層の直下にある項目を取得する。
       const run: CheckSheetRun | null = await repository.findRun(runId)
@@ -27,12 +37,8 @@ export function createCheckSheetService(repository: CheckSheetRepository): Check
       const pageStages: { id: string; name: string }[] = stages.map(({ id, name }) => ({ id, name }))
       const initialStageId: string | null = pageStages[0]?.id ?? null
 
-      // ログインによる担当判定を導入するまでは、編集可能な実行の進行中の工程をすべて入力対象にする。
-      const inProgressStages: CheckSheetStage[] = stages.filter((stage) => stage.status === 'IN_PROGRESS')
-      const editableStageIds: string[] =
-        run.status === 'IN_PROGRESS' && (run.dueAt === null || Date.now() < run.dueAt.getTime())
-          ? inProgressStages.map((stage) => stage.id)
-          : []
+      const now: Date = new Date()
+      const editableStageIds: string[] = answerEditingService.getEditableStageIds(run, stages, now)
 
       // 選択肢を取得し、設問ごとにまとめる。
       const options: CheckSheetOption[] = hasQuestions ? await repository.findOptions(runId, questionIds) : []

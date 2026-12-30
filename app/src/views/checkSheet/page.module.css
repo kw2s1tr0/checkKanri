@@ -1,0 +1,18 @@
+.checkSheet {
+  padding: 1rem;
+}
+
+.runList {
+  overflow-x: auto;
+}
+
+.runList table {
+  border-collapse: collapse;
+}
+
+.runList th,
+.runList td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-block-end: 1px solid #ddd;
+  text-align: start;
+}

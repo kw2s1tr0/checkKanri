@@ -31,8 +31,8 @@ BEGIN
         RETURN;
     END IF;
 
-    INSERT INTO users (name, employee_code, role)
-    VALUES ('デモ店長', 'DEMO002', 'ADMIN')
+    INSERT INTO users (name, employee_code)
+    VALUES ('デモ店長', 'DEMO002')
     RETURNING id INTO store_manager;
 
     INSERT INTO master_definitions (code, name)
@@ -138,6 +138,66 @@ BEGIN
 END;
 $seed$;
 
+-- 全体管理者と、別店舗のユーザー・組織データを用意する。
+DO $sample_users$
+DECLARE
+    store_definition uuid;
+    department_definition uuid;
+BEGIN
+    INSERT INTO users (name, employee_code, role)
+    VALUES ('デモ全体管理者', 'DEMO000', 'ADMIN')
+    ON CONFLICT (employee_code) DO NOTHING;
+
+    -- 旧シードのデモ店長は、全体管理者を初めて追加するときにシート管理者だけにする。
+    IF FOUND THEN
+        UPDATE users AS account
+        SET role = 'MEMBER'
+        FROM check_sheets AS sheet
+        WHERE sheet.id = '6a4d3140-bd73-4fd7-afdd-c85021fc322a'
+          AND sheet.created_by = account.id
+          AND account.employee_code = 'DEMO002'
+          AND account.role = 'ADMIN';
+    END IF;
+
+    INSERT INTO users (name, employee_code)
+    VALUES ('デモ南店スタッフ', 'DEMO003'), ('デモ南店店長', 'DEMO004')
+    ON CONFLICT (employee_code) DO NOTHING;
+
+    INSERT INTO master_definitions (code, name)
+    VALUES ('DEPARTMENT', '部署')
+    ON CONFLICT (code) DO NOTHING;
+
+    SELECT id INTO STRICT store_definition FROM master_definitions WHERE code = 'STORE';
+    SELECT id INTO STRICT department_definition FROM master_definitions WHERE code = 'DEPARTMENT';
+
+    INSERT INTO master_values (master_definition_id, code, name)
+    VALUES
+        (store_definition, '002', 'デモ南店'),
+        (department_definition, 'HQ', '本部'),
+        (department_definition, 'OPERATIONS', '店舗運営部')
+    ON CONFLICT (master_definition_id, code) DO NOTHING;
+
+    INSERT INTO user_master_values (user_id, master_value_id)
+    SELECT account.id, value.id
+    FROM (VALUES
+        ('DEMO000', 'DEPARTMENT', 'HQ'),
+        ('DEMO001', 'DEPARTMENT', 'OPERATIONS'),
+        ('DEMO002', 'DEPARTMENT', 'OPERATIONS'),
+        ('DEMO003', 'DEPARTMENT', 'OPERATIONS'),
+        ('DEMO003', 'STORE', '002'),
+        ('DEMO003', 'ROLE', 'CLERK'),
+        ('DEMO004', 'DEPARTMENT', 'OPERATIONS'),
+        ('DEMO004', 'STORE', '002'),
+        ('DEMO004', 'ROLE', 'MANAGER')
+    ) AS membership(employee_code, definition_code, value_code)
+    JOIN users AS account ON account.employee_code = membership.employee_code
+    JOIN master_definitions AS definition ON definition.code = membership.definition_code
+    JOIN master_values AS value
+      ON value.master_definition_id = definition.id AND value.code = membership.value_code
+    ON CONFLICT (user_id, master_value_id) DO NOTHING;
+END;
+$sample_users$;
+
 -- 投入済みのデモにも、一覧と質問欄を試せる項目を追加する。
 DO $sample_items$
 DECLARE
@@ -215,3 +275,91 @@ BEGIN
     ON CONFLICT ON CONSTRAINT check_sheet_question_options_order_key DO NOTHING;
 END;
 $sample_items$;
+
+-- 実行一覧で複数の店舗と進捗を確認できるように、配布と実行を追加する。
+DO $sample_runs$
+DECLARE
+    current_dispatch constant uuid := '50a5d71c-888a-4c0b-9a06-3d557f1683ad';
+    previous_dispatch constant uuid := '136fcf2f-1c2a-485d-9584-7020fb35d77e';
+    close_version uuid;
+    sheet_admin uuid;
+    sample record;
+    sample_run_id uuid;
+BEGIN
+    SELECT version.id, sheet.created_by INTO STRICT close_version, sheet_admin
+    FROM check_sheet_versions AS version
+    JOIN check_sheets AS sheet ON sheet.id = version.check_sheet_id
+    WHERE sheet.id = '6a4d3140-bd73-4fd7-afdd-c85021fc322a'
+      AND version.version_number = 1;
+
+    INSERT INTO check_sheet_dispatches (id, check_sheet_version_id, name, due_at, created_by, created_at)
+    VALUES
+        (current_dispatch, close_version, '閉店チェックの追加配布', now() + interval '7 days', sheet_admin, now() - interval '1 hour'),
+        (previous_dispatch, close_version, '前回の閉店チェック', now() - interval '1 day', sheet_admin, now() - interval '2 days')
+    ON CONFLICT (id) DO NOTHING;
+
+    FOR sample IN
+        SELECT dispatch.id AS dispatch_id, dispatch.name AS dispatch_name,
+               dispatch.created_at AS started_at, store.id AS store_id, store.name AS store_name,
+               clerk.id AS clerk_id, manager.id AS manager_id,
+               CASE WHEN dispatch.id = previous_dispatch THEN dispatch.created_at + interval '1 hour' END AS completed_at
+        FROM check_sheet_dispatches AS dispatch
+        CROSS JOIN (VALUES ('001', 'DEMO001', 'DEMO002'), ('002', 'DEMO003', 'DEMO004'))
+            AS target(store_code, clerk_code, manager_code)
+        JOIN master_definitions AS definition ON definition.code = 'STORE'
+        JOIN master_values AS store ON store.master_definition_id = definition.id AND store.code = target.store_code
+        JOIN users AS clerk ON clerk.employee_code = target.clerk_code
+        JOIN users AS manager ON manager.employee_code = target.manager_code
+        WHERE dispatch.id IN (current_dispatch, previous_dispatch)
+    LOOP
+        INSERT INTO check_sheet_runs (
+            check_sheet_version_id, dispatch_id, name, status, started_at, completed_at, created_by, created_at, target_org_value_id
+        )
+        VALUES (
+            close_version, sample.dispatch_id, sample.dispatch_name || '（' || sample.store_name || '）',
+            CASE WHEN sample.completed_at IS NULL THEN 'IN_PROGRESS' ELSE 'COMPLETED' END,
+            sample.started_at, sample.completed_at, sheet_admin, sample.started_at, sample.store_id
+        )
+        ON CONFLICT (dispatch_id, target_org_value_id) DO NOTHING
+        RETURNING id INTO sample_run_id;
+
+        IF sample_run_id IS NULL THEN
+            CONTINUE;
+        END IF;
+
+        -- 進行中の実行では最初の工程を開始し、完了済みの実行には回答も用意する。
+        WITH stages AS (
+            INSERT INTO check_sheet_run_groups (
+                check_sheet_version_id, run_id, group_id, status, completed_by, completed_at
+            )
+            SELECT close_version, sample_run_id, workflow.id,
+                   CASE
+                       WHEN sample.completed_at IS NOT NULL THEN 'COMPLETED'
+                       WHEN workflow.execution_order = 1 THEN 'IN_PROGRESS'
+                       ELSE 'PENDING'
+                   END,
+                   CASE WHEN sample.completed_at IS NOT NULL THEN
+                       CASE WHEN workflow.execution_order = 1 THEN sample.clerk_id ELSE sample.manager_id END
+                   END,
+                   sample.completed_at
+            FROM check_sheet_groups AS workflow
+            WHERE workflow.check_sheet_version_id = close_version
+            RETURNING id, completed_by, completed_at
+        )
+        INSERT INTO check_sheet_answers (
+            check_sheet_version_id, run_group_id, question_id, selected_option_id,
+            answered_by, answer, status, completed_at, completed_by
+        )
+        SELECT close_version, stages.id, question.id, choice.id, stages.completed_by,
+               CASE WHEN question.answer_type = 'TEXT' THEN '確認済み' END,
+               'COMPLETED', stages.completed_at, stages.completed_by
+        FROM stages
+        JOIN check_sheet_questions AS question ON question.check_sheet_version_id = close_version
+          AND question.node_type = 'QUESTION'
+        LEFT JOIN check_sheet_question_options AS choice ON choice.question_id = question.id
+          AND choice.display_order = 1 AND choice.comment_mode = 'NONE'
+        WHERE stages.completed_at IS NOT NULL
+          AND (question.answer_type = 'TEXT' OR choice.id IS NOT NULL);
+    END LOOP;
+END;
+$sample_runs$;

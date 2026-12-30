@@ -20,7 +20,18 @@ export type CheckSheetRunPage = {
   items: CheckSheetPageItem[]
 }
 
+export type CheckSheetRunListItem = {
+  id: string
+  sheetName: string
+  dispatchName: string
+  targetName: string | null
+  status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
+}
+
 export interface CheckSheetService {
+  /** 実行一覧を作成日時の新しい順で返す。 */
+  getRunList(): Promise<CheckSheetRunListItem[]>
+
   /**
    * 実行情報と直下の項目を、選択肢や工程ごとの回答欄の初期値とともにまとめる。
    * @param runId 表示する実行 ID。

@@ -35,7 +35,7 @@ export function createApp(): Hono {
   app.notFound(handleNotFound)
   app.onError(handleError)
 
-  app.get('/', (c: Context): Response => c.render('', { title: 'checkKanri' }))
+  app.get('/', (c: Context): Response => c.redirect('/checkSheet'))
   app.route('/checkSheet', checkSheetController(checkSheetService))
   app.route('/errors', errorPageController())
 

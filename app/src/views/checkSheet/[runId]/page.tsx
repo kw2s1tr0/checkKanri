@@ -1,7 +1,7 @@
 import type { JSX } from 'hono/jsx/jsx-runtime'
 import { Script } from '@/views/components/Script'
 import type { CheckSheetRunViewProps, CheckSheetViewItem } from './types'
-import styles from './index.module.css'
+import styles from './page.module.css'
 
 /** シート情報と、現在の階層のチェック項目・回答欄を表示する。 */
 export function CheckSheetRunView(props: CheckSheetRunViewProps): JSX.Element {
@@ -18,7 +18,7 @@ export function CheckSheetRunView(props: CheckSheetRunViewProps): JSX.Element {
       </dl>
       <CheckSheetContentView {...props} />
       {/* 差し替え後の設問でも工程切り替えと補足欄の表示を有効にする。 */}
-      <Script src="src/views/checkSheet/index.client.ts" />
+      <Script src="src/views/checkSheet/[runId]/page.client.ts" />
     </main>
   )
 }

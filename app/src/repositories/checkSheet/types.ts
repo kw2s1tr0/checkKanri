@@ -7,6 +7,14 @@ export type CheckSheetRun = {
   dueAt: Date | null
 }
 
+export type CheckSheetRunListRow = {
+  id: string
+  sheetName: string
+  dispatchName: string
+  targetName: string | null
+  status: CheckSheetRun['status']
+}
+
 export type CheckSheetItem = {
   id: string
   label: string
@@ -38,6 +46,9 @@ export type CheckSheetStageAnswer = {
 }
 
 export interface CheckSheetRepository {
+  /** 実行を作成日時の新しい順に取得する。 */
+  findRuns(): Promise<CheckSheetRunListRow[]>
+
   /**
    * 実行の表示情報と進捗状態、配布の締切を取得する。
    * @returns 実行情報。該当する実行がなければ `null`。
