@@ -67,7 +67,7 @@ export function checkSheetController(service: CheckSheetService, requireLogin: M
       return c.notFound()
     }
 
-    return c.render(CheckSheetRunListView(page), { title: `${page.sheetName}の実行一覧` })
+    return c.render(CheckSheetRunListView({ checkSheetId, ...page }), { title: `${page.sheetName}の実行一覧` })
   })
 
   app.on('GET', ['/:runId', '/:runId/:nodeId'], validateCheckSheetParams, async (c): Promise<Response> => {

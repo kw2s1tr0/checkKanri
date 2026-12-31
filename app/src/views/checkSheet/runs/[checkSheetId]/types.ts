@@ -1,4 +1,5 @@
 export type CheckSheetRunListViewProps = {
+  checkSheetId: string
   sheetName: string
   runs: {
     id: string

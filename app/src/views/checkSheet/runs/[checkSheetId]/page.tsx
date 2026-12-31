@@ -9,10 +9,11 @@ const statusLabels: Record<CheckSheetRunListViewProps['runs'][number]['status'],
 }
 
 /** 実行の対象と進捗を表示し、チェックシートの詳細へ移動できるようにする。 */
-export function CheckSheetRunListView({ sheetName, runs }: CheckSheetRunListViewProps): JSX.Element {
+export function CheckSheetRunListView({ checkSheetId, sheetName, runs }: CheckSheetRunListViewProps): JSX.Element {
   return (
     <main class={styles.checkSheet}>
       <h1>{sheetName}の実行一覧</h1>
+      <p><a href={`/checkSheet/dispatches/${checkSheetId}/new`}>配布を作成</a></p>
       {runs.length === 0 ? <p>チェックシートの実行はまだありません。</p> : (
         <div class={styles.list}>
           <table>
