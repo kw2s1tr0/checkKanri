@@ -26,4 +26,13 @@ export class CheckSheetRun {
 
     return stages.filter((stage) => stage.isInProgress()).map((stage) => stage.id)
   }
+
+  /** 他の工程が進行中なら待ち、未開始の工程があれば実行順に開始する。 */
+  getNextStageAfterCompletion(stageId: string): string | null {
+    const remaining: readonly CheckSheetStage[] = this.state.stages.filter(({ id }) => id !== stageId)
+    if (remaining.some((stage) => stage.isInProgress())) {
+      return null
+    }
+    return remaining.find((stage) => stage.isPending())?.id ?? 'COMPLETED'
+  }
 }

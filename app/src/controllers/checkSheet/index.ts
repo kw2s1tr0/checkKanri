@@ -77,7 +77,9 @@ export function checkSheetController(service: CheckSheetService, requireLogin: M
       return c.notFound()
     }
 
-    const viewProps: CheckSheetRunViewProps = { runId, parentId: nodeId, ...page }
+    const stagedSelection: string | undefined = c.req.query('stageId')
+    const initialStageId: string | null = page.stages.find(({ id }) => id === stagedSelection)?.id ?? page.initialStageId
+    const viewProps: CheckSheetRunViewProps = { runId, parentId: nodeId, ...page, initialStageId }
     if (c.var.isHtmxPartialRequest) {
       return c.html(CheckSheetContentView(viewProps))
     }

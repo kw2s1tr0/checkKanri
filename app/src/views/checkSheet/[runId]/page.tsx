@@ -24,7 +24,7 @@ export function CheckSheetRunView(props: CheckSheetRunViewProps): JSX.Element {
 
 /** 左右の欄をまとめて描画する。階層の移動ではこの部分を差し替える。 */
 export function CheckSheetContentView({
-  runId, parentId, upNodeId, stages, initialStageId, editableStageIds, items,
+  runId, parentId, upNodeId, stages, initialStageId, editableStageIds, items, answerError,
 }: CheckSheetRunViewProps): JSX.Element {
   const runPath = `/checkSheet/${runId}`
   const upPath = upNodeId ? `${runPath}/${upNodeId}` : runPath
@@ -61,12 +61,18 @@ export function CheckSheetContentView({
       {/* 右欄。現在の階層にある質問と回答欄を表示する。 */}
       <section>
         <h2>質問</h2>
+        {stages.filter(({ id }) => editableStageIds.includes(id)).map(({ id, name }) => (
+          <form method="post" action={`/checkSheet/answers/${runId}/stages/${id}/complete`}>
+            <p><button type="submit">{name}を完了</button></p>
+          </form>
+        ))}
         {questions.length > 0 && (
-          <form method="post">
-            <ul class={styles.questions}>
-              {questions.map((question) => (
-                <li key={question.id} id={`question-${question.id}`}>
-                  <h3 class={styles.questionTitle}>{question.label}</h3>
+          <ul class={styles.questions}>
+            {questions.map((question) => (
+              <li key={question.id} id={`question-${question.id}`}>
+                <h3 class={styles.questionTitle}>{question.label}</h3>
+                {answerError?.questionId === question.id && <p role="alert">{answerError.message}</p>}
+                <form method="post" action={`/checkSheet/answers/${runId}/questions/${question.id}`}>
                   {/* この設問で表示する工程を選ぶ。 */}
                   {stages.length > 0 && (
                     <label>
@@ -85,6 +91,9 @@ export function CheckSheetContentView({
                     const singleChoice: boolean = question.answerType === 'SINGLE_CHOICE'
                     const visible: boolean = stage.id === initialStageId
                     const editable: boolean = editableStageIds.includes(stage.id)
+                    const draft = answerError?.questionId === question.id && answerError.stageId === stage.id
+                      ? answerError.form
+                      : undefined
 
                     return (
                       <fieldset key={stage.id} data-stage-id={stage.id} data-editable-stage={editable ? '' : undefined}
@@ -94,7 +103,7 @@ export function CheckSheetContentView({
                         {singleChoice ? (
                           <div class={styles.choices}>
                             {question.options.map((option) => {
-                              const selected: boolean = stage.selectedOptionId === option.id
+                              const selected: boolean = (draft?.answer ?? stage.selectedOptionId) === option.id
 
                               return (
                                 <div key={option.id}>
@@ -108,8 +117,8 @@ export function CheckSheetContentView({
                                     <label data-answer-comment={option.id} hidden={!selected}>
                                       補足<span>{option.commentMode === 'REQUIRED' ? '（必須）' : '（任意）'}</span>
                                       <textarea name={commentName} rows={3}
-                                        required={option.commentMode === 'REQUIRED'} disabled={!selected}>
-                                        {'\n'}{selected ? stage.text : null}
+                                        required={option.commentMode === 'REQUIRED'} disabled={!selected} maxlength={10000}>
+                                        {'\n'}{selected ? (draft?.comment ?? stage.text) : null}
                                       </textarea>
                                     </label>
                                   )}
@@ -118,18 +127,19 @@ export function CheckSheetContentView({
                             })}
                           </div>
                         ) : (
-                          <textarea name={answerName} rows={3} required={question.required}
+                          <textarea name={answerName} rows={3} required={question.required} maxlength={10000}
                             aria-label={`${question.label} ${stage.name}の回答`}>
-                            {'\n'}{stage.text}
+                            {'\n'}{draft?.answer ?? stage.text}
                           </textarea>
                         )}
+                        {editable && <p><button type="submit" name="stageId" value={stage.id}>回答を保存</button></p>}
                       </fieldset>
                     )
                   })}
-                </li>
-              ))}
-            </ul>
-          </form>
+                </form>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>
