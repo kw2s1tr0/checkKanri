@@ -56,7 +56,7 @@ pnpm run seed
 
 架空の会社の社員・部署・店舗・役職と、進行中・完了済みの閉店チェックを追加します。
 全体管理者は `DEMO000`、閉店チェックの管理者はデモ中央店の店長 `DEMO002` です。
-開発環境での作成者はseedの `DEMO000` に固定しています。以前のseedで `DEMO000` が別のIDを持つDBを使う場合は、`app/.env` の `CHECKKANRI_DEMO_USER_ID` にそのIDを指定します。
+開発時は `/login` でデモユーザーを選択できます。全体管理者で確認するときは `DEMO000` を選びます。
 デモ南店にもスタッフと店長を配置します。
 チェックシート一覧 `/checkSheet/list` からシートを選ぶと、そのシートの実行一覧 `/checkSheet/runs/:checkSheetId` が開きます。閉店チェックではデモ中央店とデモ南店の進行中・完了済みの実行を確認できます。
 開店チェックと月次設備点検は、配布前のサンプルです。
@@ -65,6 +65,25 @@ pnpm run seed
 担当条件はDBに保存し、候補者の判定はアプリ側で行う設計です。
 戸締まりの「通用口を施錠しましたか？」には、補足なし・任意・必須を試せる単一選択の設定を追加します。 [質問の回答形式と補足](../docs/application-overview.md#質問の回答形式と補足)
 同じ seed を再実行すると、投入済みの社員や実行を残し、追加のサンプル項目を重複なく投入します。旧seedでデモ店長が全体管理者になっている場合は、`DEMO000` の追加時にシート管理者だけに切り替えます。
+
+## ログイン設定
+
+会社の IdP に Authorization Code フローを使うクライアントを登録し、アプリの
+`/login/callback` をコールバック URL に指定します。IdP が ID トークンに入れる社員コードは
+`users.employee_code` と一致させてください。
+
+次の環境変数をアプリプロセスに渡します。クライアントシークレットは環境変数やデプロイ環境のシークレット管理から渡します。
+
+| 環境変数 | 内容 |
+| --- | --- |
+| `OIDC_ISSUER` | 会社の IdP の発行者 URL（HTTPS） |
+| `OIDC_CLIENT_ID` | 登録済みクライアント ID |
+| `OIDC_CLIENT_SECRET` | 登録済みクライアントのシークレット |
+| `OIDC_REDIRECT_URI` | 登録したコールバック URL（例 `https://check.example.com/login/callback`） |
+| `OIDC_EMPLOYEE_CODE_CLAIM` | 照合に使う ID トークンのクレーム名（既定値 `employee_code`） |
+
+IdP 未設定の Vite 開発環境では `/login` で、有効な `DEMO` のシードユーザーを選べます。
+既存の開発DBを使う場合も、統合スキーマの `login_sessions` と `oidc_login_attempts` が必要です。
 
 ## pgAdmin で開発用データベースを開く
 

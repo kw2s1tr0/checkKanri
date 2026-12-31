@@ -19,6 +19,25 @@ CREATE TABLE users (
         CHECK (employee_code IS NULL OR btrim(employee_code) <> '')
 );
 
+-- セッションと一度だけ使用するOIDCの認可要求を保存する。
+CREATE TABLE login_sessions (
+    token_hash text PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
+
+CREATE INDEX login_sessions_expires_at_idx ON login_sessions (expires_at);
+
+CREATE TABLE oidc_login_attempts (
+    token_hash text PRIMARY KEY,
+    state text NOT NULL,
+    nonce text NOT NULL,
+    code_verifier text NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+
+CREATE INDEX oidc_login_attempts_expires_at_idx ON oidc_login_attempts (expires_at);
+
 -- 部署、役職、店舗など、社内で使用する分類の種類を定義する。
 CREATE TABLE master_definitions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -447,4 +466,6 @@ DROP TABLE check_sheets;
 DROP TABLE user_master_values;
 DROP TABLE master_values;
 DROP TABLE master_definitions;
+DROP TABLE oidc_login_attempts;
+DROP TABLE login_sessions;
 DROP TABLE users;

@@ -13,6 +13,8 @@ export type AuthenticatedEnv = {
 
 declare module 'hono' {
   interface ContextVariableMap {
+    currentUser: CurrentUser | null
+
     /** HTMXの部分HTMLリクエストかどうか。共通ミドルウェアが設定する。 */
     isHtmxPartialRequest: boolean
   }

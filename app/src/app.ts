@@ -1,22 +1,26 @@
 import { Hono, type Context } from 'hono'
+import { csrf } from 'hono/csrf'
 import { jsxRenderer } from 'hono/jsx-renderer'
 import { serveStatic } from '@hono/node-server/serve-static'
 import postgres, { type Sql } from 'postgres'
-import type { CurrentUser } from '@/context/types'
 import { checkSheetAnswerController } from '@/controllers/checkSheetAnswer'
 import { checkSheetController } from '@/controllers/checkSheet'
 import { checkSheetDispatchController } from '@/controllers/checkSheetDispatch'
 import { errorPageController } from '@/controllers/errors'
+import { loginController } from '@/controllers/login'
 import { handleError, handleNotFound } from '@/handlers/errors'
 import { htmxMiddleware } from '@/middleware/htmx'
-import { createRequireLoginMiddleware } from '@/middleware/requireLogin'
+import { createSessionMiddleware, requireLogin } from '@/middleware/requireLogin'
 import { createCheckSheetRepository, createCheckSheetWriteRepository } from '@/repositories/checkSheet'
 import { createCheckSheetAnswerRepository } from '@/repositories/checkSheetAnswer'
 import { createCheckSheetDispatchRepository } from '@/repositories/checkSheetDispatch'
+import { createLoginRepository } from '@/repositories/login'
 import { createUserRepository } from '@/repositories/user'
 import { createCheckSheetService, type CheckSheetService } from '@/services/checkSheet'
 import { createCheckSheetAnswerService, type CheckSheetAnswerService } from '@/services/checkSheetAnswer'
 import { createCheckSheetDispatchService, type CheckSheetDispatchService } from '@/services/checkSheetDispatch'
+import { createLoginService, type LoginService } from '@/services/login'
+import { createOidcClient, readLoginSettings } from '@/services/login/oidc'
 import { Layout } from '@/views/layout'
 
 export function createApp(): Hono {
@@ -32,11 +36,12 @@ export function createApp(): Hono {
     createCheckSheetWriteRepository(db),
     users,
   )
-  const demoUser: CurrentUser | null = import.meta.env.DEV ? {
-    id: process.env.CHECKKANRI_DEMO_USER_ID ?? 'fc22ef90-be73-4c23-8c37-138f45984b05',
-    name: 'デモ全体管理者',
-    role: 'ADMIN',
-  } : null
+  const loginSettings = readLoginSettings(process.env)
+  const login: LoginService = createLoginService(
+    createLoginRepository(db), users, loginSettings ? createOidcClient(loginSettings) : null,
+    import.meta.env.DEV && loginSettings === null,
+  )
+  const secureCookies: boolean = loginSettings ? loginSettings.redirectUri.protocol === 'https:' : !import.meta.env.DEV
 
   app.use('*', htmxMiddleware)
   app.use('*', jsxRenderer(Layout))
@@ -50,15 +55,18 @@ export function createApp(): Hono {
     onFound: (_path: string, c: Context): void => c.header('Cache-Control', 'no-cache'),
   }))
 
+  app.use('*', createSessionMiddleware(login))
+  app.use('*', csrf(loginSettings ? { origin: loginSettings.redirectUri.origin } : undefined))
+
   app.notFound(handleNotFound)
   app.onError(handleError)
 
   app.get('/', (c: Context): Response => c.redirect('/checkSheet/list'))
-  const requireLogin = createRequireLoginMiddleware(demoUser)
   const answers: CheckSheetAnswerService = createCheckSheetAnswerService(createCheckSheetAnswerRepository(db))
   app.route('/checkSheet/dispatches', checkSheetDispatchController(dispatchService, requireLogin))
   app.route('/checkSheet/answers', checkSheetAnswerController(answers, checkSheetService, requireLogin))
   app.route('/checkSheet', checkSheetController(checkSheetService, requireLogin))
+  app.route('/login', loginController(login, secureCookies))
   app.route('/errors', errorPageController())
 
   return app
