@@ -10,6 +10,10 @@ export class CheckSheetStage {
     this.status = status
   }
 
+  isPending(): boolean {
+    return this.status === 'PENDING'
+  }
+
   isInProgress(): boolean {
     return this.status === 'IN_PROGRESS'
   }

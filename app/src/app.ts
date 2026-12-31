@@ -3,14 +3,17 @@ import { jsxRenderer } from 'hono/jsx-renderer'
 import { serveStatic } from '@hono/node-server/serve-static'
 import postgres, { type Sql } from 'postgres'
 import type { CurrentUser } from '@/context/types'
+import { checkSheetAnswerController } from '@/controllers/checkSheetAnswer'
 import { checkSheetController } from '@/controllers/checkSheet'
 import { errorPageController } from '@/controllers/errors'
 import { handleError, handleNotFound } from '@/handlers/errors'
 import { htmxMiddleware } from '@/middleware/htmx'
 import { createRequireLoginMiddleware } from '@/middleware/requireLogin'
 import { createCheckSheetRepository, createCheckSheetWriteRepository } from '@/repositories/checkSheet'
+import { createCheckSheetAnswerRepository } from '@/repositories/checkSheetAnswer'
 import { createUserRepository } from '@/repositories/user'
 import { createCheckSheetService, type CheckSheetService } from '@/services/checkSheet'
+import { createCheckSheetAnswerService, type CheckSheetAnswerService } from '@/services/checkSheetAnswer'
 import { Layout } from '@/views/layout'
 
 export function createApp(): Hono {
@@ -43,7 +46,10 @@ export function createApp(): Hono {
   app.onError(handleError)
 
   app.get('/', (c: Context): Response => c.redirect('/checkSheet/list'))
-  app.route('/checkSheet', checkSheetController(checkSheetService, createRequireLoginMiddleware(demoUser)))
+  const requireLogin = createRequireLoginMiddleware(demoUser)
+  const answers: CheckSheetAnswerService = createCheckSheetAnswerService(createCheckSheetAnswerRepository(db))
+  app.route('/checkSheet/answers', checkSheetAnswerController(answers, checkSheetService, requireLogin))
+  app.route('/checkSheet', checkSheetController(checkSheetService, requireLogin))
   app.route('/errors', errorPageController())
 
   return app

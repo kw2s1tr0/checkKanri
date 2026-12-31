@@ -19,4 +19,10 @@ export type CheckSheetRunViewProps = {
   initialStageId: string | null
   editableStageIds: string[]
   items: CheckSheetViewItem[]
+  answerError?: {
+    questionId: string
+    stageId: string
+    message: string
+    form?: { answer: string; comment: string }
+  }
 }
