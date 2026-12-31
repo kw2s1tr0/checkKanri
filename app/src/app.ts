@@ -6,8 +6,7 @@ import { checkSheetController } from '@/controllers/checkSheet'
 import { errorPageController } from '@/controllers/errors'
 import { handleError, handleNotFound } from '@/handlers/errors'
 import { createCheckSheetRepository } from '@/repositories/checkSheet'
-import { createCheckSheetService } from '@/services/checkSheet'
-import type { CheckSheetService } from '@/services/checkSheet/types'
+import { createCheckSheetService, type CheckSheetService } from '@/services/checkSheet'
 import { Layout } from '@/views/layout'
 
 declare module 'hono' {

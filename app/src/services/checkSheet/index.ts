@@ -1,6 +1,21 @@
-import * as answerEditingService from '@/domain/checkSheet/service'
-import type { CheckSheetItem, CheckSheetOption, CheckSheetRepository, CheckSheetRun, CheckSheetRunListRow, CheckSheetStage, CheckSheetStageAnswer } from '@/repositories/checkSheet/types'
-import type { CheckSheetPageItem, CheckSheetRunListItem, CheckSheetRunPage, CheckSheetService } from './types'
+import { CheckSheetRun as CheckSheetRunEntity } from '@/domain/checkSheetRun/entity'
+import { CheckSheetStage as CheckSheetStageEntity } from '@/domain/checkSheetStage/entity'
+import type { CheckSheetRepository } from '@/repositories/checkSheet'
+import type { CheckSheetItem, CheckSheetOption, CheckSheetRun, CheckSheetRunListRow, CheckSheetStage, CheckSheetStageAnswer } from '@/repositories/checkSheet/types'
+import type { CheckSheetPageItem, CheckSheetRunListItem, CheckSheetRunPage } from './types'
+
+export interface CheckSheetService {
+  /** 実行一覧を作成日時の新しい順で返す。 */
+  getRunList(): Promise<CheckSheetRunListItem[]>
+
+  /**
+   * 実行情報と直下の項目を、選択肢や工程ごとの回答欄の初期値とともにまとめる。
+   * @param runId 表示する実行 ID。
+   * @param nodeId 表示する階層の親項目 ID。省略するとシート直下を表示する。
+   * @returns 画面に渡すデータ。実行が存在しないか、直下に項目がなければ `null`。
+   */
+  getRunPage(runId: string, nodeId?: string): Promise<CheckSheetRunPage | null>
+}
 
 export function createCheckSheetService(repository: CheckSheetRepository): CheckSheetService {
   const service: CheckSheetService = {
@@ -37,11 +52,17 @@ export function createCheckSheetService(repository: CheckSheetRepository): Check
       const pageStages: { id: string; name: string }[] = stages.map(({ id, name }) => ({ id, name }))
       const initialStageId: string | null = pageStages[0]?.id ?? null
 
+      const stageEntities: CheckSheetStageEntity[] = stages.map(({ id, status }) => new CheckSheetStageEntity(id, status))
+      const runEntity: CheckSheetRunEntity = new CheckSheetRunEntity(runId, {
+        status: run.status,
+        dueAt: run.dueAt,
+        stages: stageEntities,
+      })
       const now: Date = new Date()
-      const editableStageIds: string[] = answerEditingService.getEditableStageIds(run, stages, now)
+      const editableStageIds: string[] = runEntity.getEditableStageIds(now)
 
       // 選択肢を取得し、設問ごとにまとめる。
-      const options: CheckSheetOption[] = hasQuestions ? await repository.findOptions(runId, questionIds) : []
+      const options: CheckSheetOption[] = hasQuestions ? await repository.findOptions(runEntity.id, questionIds) : []
       const optionsByQuestion: Map<string, CheckSheetOption[]> = Map.groupBy(options, (option) => option.questionId)
 
       // 各設問に選択肢と全工程の回答欄を用意し、保存済みの回答を初期値にする。
