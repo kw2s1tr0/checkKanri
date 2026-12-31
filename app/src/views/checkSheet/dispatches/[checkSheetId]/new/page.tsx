@@ -47,7 +47,7 @@ function StageFields({ value, index, users, roles }: {
       <p><label>担当ユーザー <select multiple name={`stageMember-${index}`} data-stage-members>
         <UserOptions users={users} selected={value.memberIds} />
       </select></label></p>
-      <p><label>対象組織内の担当役職 <select name="stageRole">
+      <p><label>対象組織内の担当役職 <select name="stageRole" data-stage-role>
         <option value="">ユーザーを直接指定</option>
         {roles.map(({ id, name }) => <option value={id} selected={id === value.roleId}>{name}</option>)}
       </select></label></p>

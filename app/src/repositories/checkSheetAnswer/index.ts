@@ -1,9 +1,11 @@
 import type { Sql, TransactionSql } from 'postgres'
+import { findRunAccess } from '@/repositories/checkSheetAccess'
 import type {
   AnswerOptionRecord, AnswerQuestionRecord, AnswerRecord, AnswerRunRecord, AnswerSaveRecord, AnswerStageRecord,
 } from './types'
 
 interface AnswerRunTransaction {
+  isAssigned(stageId: string, userId: string): Promise<boolean>
   findStages(): Promise<AnswerStageRecord[]>
   findQuestions(questionId?: string): Promise<AnswerQuestionRecord[]>
   findOptions(questionId?: string): Promise<AnswerOptionRecord[]>
@@ -21,6 +23,11 @@ export interface CheckSheetAnswerRepository {
 
 function createAnswerRunTransaction(tx: TransactionSql, run: AnswerRunRecord): AnswerRunTransaction {
   return {
+    async isAssigned(stageId: string, userId: string): Promise<boolean> {
+      const [access] = await findRunAccess(tx, userId, { runId: run.id })
+      return access?.assignedStageIds.includes(stageId) ?? false
+    },
+
     async findStages(): Promise<AnswerStageRecord[]> {
       const stages = await tx<AnswerStageRecord[]>`
         SELECT stage.id, stage.status

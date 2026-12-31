@@ -37,6 +37,7 @@ function readForm(body: FormData): DispatchCreateForm {
 export function checkSheetDispatchController(
   service: CheckSheetDispatchService,
   requireLogin: MiddlewareHandler<AuthenticatedEnv>,
+  requireSheetAdmin: MiddlewareHandler<AuthenticatedEnv>,
 ): Hono {
   const app: Hono = new Hono()
   const validateId = validator('param', (value) => {
@@ -56,8 +57,8 @@ export function checkSheetDispatchController(
     return c.render(DispatchCreateView(viewProps), { title: '配布を作成' })
   }
 
-  app.get('/:checkSheetId/new', validateId, requireLogin, (c) => renderForm(c, c.req.valid('param').checkSheetId))
-  app.post('/:checkSheetId', validateId, requireLogin, async (c): Promise<Response> => {
+  app.get('/:checkSheetId/new', validateId, requireLogin, requireSheetAdmin, (c) => renderForm(c, c.req.valid('param').checkSheetId))
+  app.post('/:checkSheetId', validateId, requireLogin, requireSheetAdmin, async (c): Promise<Response> => {
     const { checkSheetId } = c.req.valid('param')
     const values: DispatchCreateForm = readForm(await c.req.formData())
     const parsed = dispatchCreateSchema.safeParse(values)

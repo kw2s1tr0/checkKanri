@@ -9,14 +9,17 @@ import { checkSheetDispatchController } from '@/controllers/checkSheetDispatch'
 import { errorPageController } from '@/controllers/errors'
 import { loginController } from '@/controllers/login'
 import { handleError, handleNotFound } from '@/handlers/errors'
+import { createRequireSheetAdmin } from '@/middleware/checkSheetAuthorization'
 import { htmxMiddleware } from '@/middleware/htmx'
 import { createSessionMiddleware, requireLogin } from '@/middleware/requireLogin'
 import { createCheckSheetRepository, createCheckSheetWriteRepository } from '@/repositories/checkSheet'
+import { createCheckSheetAccessRepository } from '@/repositories/checkSheetAccess'
 import { createCheckSheetAnswerRepository } from '@/repositories/checkSheetAnswer'
 import { createCheckSheetDispatchRepository } from '@/repositories/checkSheetDispatch'
 import { createLoginRepository } from '@/repositories/login'
 import { createUserRepository } from '@/repositories/user'
 import { createCheckSheetService, type CheckSheetService } from '@/services/checkSheet'
+import { createCheckSheetAccessService, type CheckSheetAccessService } from '@/services/checkSheetAccess'
 import { createCheckSheetAnswerService, type CheckSheetAnswerService } from '@/services/checkSheetAnswer'
 import { createCheckSheetDispatchService, type CheckSheetDispatchService } from '@/services/checkSheetDispatch'
 import { createLoginService, type LoginService } from '@/services/login'
@@ -31,6 +34,7 @@ export function createApp(): Hono {
   const dispatchService: CheckSheetDispatchService = createCheckSheetDispatchService(
     sheets, createCheckSheetDispatchRepository(db), users,
   )
+  const access: CheckSheetAccessService = createCheckSheetAccessService(createCheckSheetAccessRepository(db))
   const checkSheetService: CheckSheetService = createCheckSheetService(
     sheets,
     createCheckSheetWriteRepository(db),
@@ -63,9 +67,9 @@ export function createApp(): Hono {
 
   app.get('/', (c: Context): Response => c.redirect('/checkSheet/list'))
   const answers: CheckSheetAnswerService = createCheckSheetAnswerService(createCheckSheetAnswerRepository(db))
-  app.route('/checkSheet/dispatches', checkSheetDispatchController(dispatchService, requireLogin))
-  app.route('/checkSheet/answers', checkSheetAnswerController(answers, checkSheetService, requireLogin))
-  app.route('/checkSheet', checkSheetController(checkSheetService, requireLogin))
+  app.route('/checkSheet/dispatches', checkSheetDispatchController(dispatchService, requireLogin, createRequireSheetAdmin(access)))
+  app.route('/checkSheet/answers', checkSheetAnswerController(answers, checkSheetService, access, requireLogin))
+  app.route('/checkSheet', checkSheetController(checkSheetService, access, requireLogin))
   app.route('/login', loginController(login, secureCookies))
   app.route('/errors', errorPageController())
 

@@ -3,11 +3,11 @@ import styles from '@/views/list.module.css'
 import type { CheckSheetListViewProps } from './types'
 
 /** 配布の有無を問わず、登録されているチェックシートを表示する。 */
-export function CheckSheetListView({ sheets }: CheckSheetListViewProps): JSX.Element {
+export function CheckSheetListView({ sheets, canCreate }: CheckSheetListViewProps): JSX.Element {
   return (
     <main class={styles.checkSheet}>
       <h1>チェックシート一覧</h1>
-      <p><a href="/checkSheet/new">チェックシートを作成</a></p>
+      {canCreate && <p><a href="/checkSheet/new">チェックシートを作成</a></p>}
       {sheets.length === 0 ? <p>チェックシートはまだありません。</p> : (
         <div class={styles.list}>
           <table>

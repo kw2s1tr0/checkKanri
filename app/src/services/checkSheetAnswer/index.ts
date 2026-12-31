@@ -28,6 +28,9 @@ export function createCheckSheetAnswerService(repository: CheckSheetAnswerReposi
         if (!stages.some(({ id }) => id === input.stageId)) {
           return { result: AnswerResult.NotFound }
         }
+        if (!await tx.isAssigned(input.stageId, userId)) {
+          return { result: AnswerResult.Forbidden }
+        }
         const run: CheckSheetRun = toRun(record, stages)
         if (!run.getEditableStageIds(new Date()).includes(input.stageId)) {
           return { result: AnswerResult.Closed }
@@ -60,6 +63,9 @@ export function createCheckSheetAnswerService(repository: CheckSheetAnswerReposi
         const stages: AnswerStageRecord[] = await tx.findStages()
         if (!stages.some(({ id }) => id === stageId)) {
           return { result: AnswerResult.NotFound }
+        }
+        if (!await tx.isAssigned(stageId, userId)) {
+          return { result: AnswerResult.Forbidden }
         }
         const run: CheckSheetRun = toRun(record, stages)
         const now: Date = new Date()

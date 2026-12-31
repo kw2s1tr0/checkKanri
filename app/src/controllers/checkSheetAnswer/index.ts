@@ -1,5 +1,7 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import type { CheckSheetAccess } from '@/domain/checkSheetAccess/entity'
+import type { CheckSheetAccessService } from '@/services/checkSheetAccess'
 import type { AuthenticatedEnv } from '@/context/types'
 import type { CheckSheetService } from '@/services/checkSheet'
 import type { CheckSheetRunPage } from '@/services/checkSheet/types'
@@ -17,6 +19,7 @@ function questionPath(runId: string, parentId: string | null): string {
 export function checkSheetAnswerController(
   answers: CheckSheetAnswerService,
   sheets: CheckSheetService,
+  access: CheckSheetAccessService,
   requireLogin: MiddlewareHandler<AuthenticatedEnv>,
 ): Hono {
   const app: Hono = new Hono()
@@ -31,9 +34,19 @@ export function checkSheetAnswerController(
       return c.notFound()
     }
 
+    const currentUser = c.var.currentUser
+    if (!currentUser) {
+      throw new HTTPException(401)
+    }
+    const authorization: CheckSheetAccess = await access.getAccess(currentUser, { runId })
+    if (!authorization.canViewRun(runId)) {
+      return c.notFound()
+    }
+
     // 保存前の入力と、完了時に見つかった未回答の設問を該当する階層に表示する。
     const viewProps: CheckSheetRunViewProps = {
       ...page, runId, parentId, initialStageId: stageId,
+      editableStageIds: authorization.editableStages(runId, page.editableStageIds),
       answerError: { questionId: outcome.questionId, stageId, message: outcome.message, form },
     }
     c.status(400)
@@ -63,6 +76,8 @@ export function checkSheetAnswerController(
         return renderInvalid(c, runId, form.stageId, outcome, form)
       case AnswerResult.Closed:
         throw new HTTPException(409)
+      case AnswerResult.Forbidden:
+        throw new HTTPException(403)
       default:
         return c.notFound()
     }
@@ -78,6 +93,8 @@ export function checkSheetAnswerController(
         return renderInvalid(c, runId, stageId, outcome)
       case AnswerResult.Closed:
         throw new HTTPException(409)
+      case AnswerResult.Forbidden:
+        throw new HTTPException(403)
       default:
         return c.notFound()
     }

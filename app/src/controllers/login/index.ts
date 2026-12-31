@@ -51,6 +51,7 @@ export function loginController(service: LoginService, secureCookies: boolean): 
   })
 
   app.get('/callback', async (c): Promise<Response> => {
+    c.header('Referrer-Policy', 'no-referrer')
     const token: string | undefined = getCookie(c, oidcCookieName)
     deleteCookie(c, oidcCookieName, oidcCookie)
     if (!token) {

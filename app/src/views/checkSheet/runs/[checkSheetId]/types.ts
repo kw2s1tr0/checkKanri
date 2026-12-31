@@ -1,4 +1,5 @@
 export type CheckSheetRunListViewProps = {
+  canDispatch: boolean
   checkSheetId: string
   sheetName: string
   runs: {

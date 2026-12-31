@@ -2,7 +2,11 @@ const form: HTMLFormElement | null = document.querySelector('[data-dispatch-form
 
 function updateRows(): void {
   form?.querySelectorAll<HTMLSelectElement>('[data-dispatch-rows="stage"] [data-stage-members]')
-    .forEach((select, index) => { select.name = `stageMember-${index}` })
+    .forEach((select, index) => {
+      select.name = `stageMember-${index}`
+      const role: HTMLSelectElement | null | undefined = select.closest('[data-dispatch-row]')?.querySelector('[data-stage-role]')
+      select.disabled = Boolean(role?.value)
+    })
 
   form?.querySelectorAll<HTMLElement>('[data-dispatch-rows] [data-dispatch-row]').forEach((row) => {
     const type: HTMLSelectElement | null = row.querySelector('[data-question-type]')

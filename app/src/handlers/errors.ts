@@ -10,7 +10,9 @@ export function handleError(exception: Error, c: Context): Response {
     return redirectToErrorPage(c, `/errors/${exception.status}`)
   }
 
-  console.error('HTTP request failed', { url: c.req.url, status: 500, exception })
+  // OIDCのコールバックには認可コードが含まれるため、クエリをログに残さない。
+  const url: string = c.req.path === '/login/callback' ? new URL(c.req.path, c.req.url).href : c.req.url
+  console.error('HTTP request failed', { url, status: 500, exception })
   return redirectToErrorPage(c, '/errors/500')
 }
 
