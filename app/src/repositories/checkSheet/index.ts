@@ -1,9 +1,18 @@
 import type { Sql } from 'postgres'
-import type { CheckSheetItem, CheckSheetOption, CheckSheetRun, CheckSheetRunListRow, CheckSheetStage, CheckSheetStageAnswer } from './types'
+import type { CheckSheetInsert, CheckSheetItem, CheckSheetListRow, CheckSheetOption, CheckSheetRun, CheckSheetRunListRow, CheckSheetStage, CheckSheetStageAnswer } from './types'
 
 export interface CheckSheetRepository {
-  /** 実行を作成日時の新しい順に取得する。 */
-  findRuns(): Promise<CheckSheetRunListRow[]>
+  /** チェックシート本体を作成日時の新しい順に取得する。 */
+  findSheets(): Promise<CheckSheetListRow[]>
+
+  /** 指定した名前のチェックシートが登録済みか確認する。 */
+  existsSheetName(name: string): Promise<boolean>
+
+  /** チェックシート名を取得する。該当するシートがなければ `null`。 */
+  findSheetName(checkSheetId: string): Promise<string | null>
+
+  /** 指定したシートの実行を作成日時の新しい順に取得する。 */
+  findRuns(checkSheetId: string): Promise<CheckSheetRunListRow[]>
 
   /**
    * 実行の表示情報と進捗状態、配布の締切を取得する。
@@ -31,15 +40,43 @@ export interface CheckSheetRepository {
 
 export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
   return {
-    async findRuns(): Promise<CheckSheetRunListRow[]> {
+    async findSheets(): Promise<CheckSheetListRow[]> {
+      const rows = await db<CheckSheetListRow[]>`
+        SELECT id, name, description
+        FROM check_sheets
+        ORDER BY created_at DESC, id
+      `
+
+      return [...rows]
+    },
+
+    async existsSheetName(name: string): Promise<boolean> {
+      const [row] = await db<[{ exists: boolean }]>`
+        SELECT EXISTS (SELECT 1 FROM check_sheets WHERE name = ${name})
+      `
+
+      return row.exists
+    },
+
+    async findSheetName(checkSheetId: string): Promise<string | null> {
+      const [sheet] = await db<[{ name: string }?]>`
+        SELECT name
+        FROM check_sheets
+        WHERE id = ${checkSheetId}
+      `
+
+      return sheet?.name ?? null
+    },
+
+    async findRuns(checkSheetId: string): Promise<CheckSheetRunListRow[]> {
       const rows = await db<CheckSheetRunListRow[]>`
-        SELECT run.id, sheet.name AS "sheetName", dispatch.name AS "dispatchName",
+        SELECT run.id, dispatch.name AS "dispatchName",
                COALESCE(target_user.name, target_org.name) AS "targetName", run.status
         FROM check_sheet_runs AS run
         JOIN check_sheet_dispatches AS dispatch ON dispatch.id = run.dispatch_id
-        JOIN check_sheets AS sheet ON sheet.id = dispatch.check_sheet_id
         LEFT JOIN users AS target_user ON target_user.id = run.target_user_id
         LEFT JOIN master_values AS target_org ON target_org.id = run.target_org_value_id
+        WHERE dispatch.check_sheet_id = ${checkSheetId}
         ORDER BY run.created_at DESC, run.id
       `
 
@@ -48,7 +85,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
 
     async findRun(runId: string): Promise<CheckSheetRun | null> {
       const [run] = await db<[CheckSheetRun?]>`
-        SELECT sheet.name AS "sheetName",
+        SELECT sheet.id AS "checkSheetId", sheet.name AS "sheetName",
                dispatch.name AS "dispatchName",
                run.status,
                dispatch.due_at AS "dueAt"
@@ -123,6 +160,35 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
       `
 
       return [...rows]
+    },
+  }
+}
+
+export interface CheckSheetWriteRepository {
+  /**
+   * シートと最初の管理者を同じトランザクションで保存する。
+   * @returns 保存に成功したら `true`。
+   * @throws データベースの保存エラー。
+   */
+  createSheet(input: CheckSheetInsert): Promise<boolean>
+}
+
+export function createCheckSheetWriteRepository(db: Sql): CheckSheetWriteRepository {
+  return {
+    async createSheet({ name, description, adminUserId, creatorId }: CheckSheetInsert): Promise<boolean> {
+      return db.begin(async (tx): Promise<boolean> => {
+        const [sheet] = await tx<[{ id: string }]>`
+          INSERT INTO check_sheets (name, description, created_by)
+          VALUES (${name}, ${description}, ${creatorId})
+          RETURNING id
+        `
+
+        await tx`
+          INSERT INTO check_sheet_admins (check_sheet_id, user_id)
+          VALUES (${sheet.id}, ${adminUserId})
+        `
+        return true
+      })
     },
   }
 }

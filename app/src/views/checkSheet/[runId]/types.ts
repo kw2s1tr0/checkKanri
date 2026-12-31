@@ -11,6 +11,7 @@ export type CheckSheetViewItem = {
 export type CheckSheetRunViewProps = {
   runId: string
   parentId?: string
+  checkSheetId: string
   sheetName: string
   dispatchName: string
   upNodeId: string | null

@@ -84,6 +84,7 @@ CREATE TABLE check_sheets (
     created_by uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT check_sheets_name_key UNIQUE (name),
     CONSTRAINT check_sheets_creator_fk
         FOREIGN KEY (created_by) REFERENCES users (id)
 );

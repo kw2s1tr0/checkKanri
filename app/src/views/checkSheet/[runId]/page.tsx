@@ -5,9 +5,10 @@ import styles from './page.module.css'
 
 /** シート情報と、現在の階層のチェック項目・回答欄を表示する。 */
 export function CheckSheetRunView(props: CheckSheetRunViewProps): JSX.Element {
-  const { sheetName, dispatchName } = props
+  const { checkSheetId, sheetName, dispatchName } = props
   return (
     <main class={styles.checkSheet} hx-history="false">
+      <p><a href={`/checkSheet/runs/${checkSheetId}`}>配布一覧に戻る</a></p>
       {/* シート名と、今回の実行が使う配布の情報 */}
       <h1>{sheetName}</h1>
       <dl class={styles.details}>
@@ -26,9 +27,7 @@ export function CheckSheetContentView({
   runId, parentId, upNodeId, stages, initialStageId, editableStageIds, items,
 }: CheckSheetRunViewProps): JSX.Element {
   const runPath = `/checkSheet/${runId}`
-  const htmxRunPath = `/checkSheet/htmx/${runId}`
   const upPath = upNodeId ? `${runPath}/${upNodeId}` : runPath
-  const htmxUpPath = upNodeId ? `${htmxRunPath}/${upNodeId}` : htmxRunPath
   const questions: CheckSheetViewItem[] = items.filter((item) => item.type === 'QUESTION')
 
   return (
@@ -40,26 +39,23 @@ export function CheckSheetContentView({
           {/* シート直下では、上の階層に戻るリンクを表示しない。 */}
           {parentId && (
             <li>
-              <a href={upPath} hx-get={htmxUpPath} hx-push-url={upPath} hx-target="#check-sheet-content" hx-swap="outerHTML"
+              <a href={upPath} hx-boost="true" hx-target="#check-sheet-content" hx-swap="outerHTML"
                 aria-label="上の階層に戻る">..</a>
             </li>
           )}
-          {items.map((item) => {
-            const itemPath: string = `${runPath}/${item.id}`
-            return (
-              <li key={item.id}>
-                {item.type === 'SECTION' ? (
-                  <a href={itemPath} hx-get={`${htmxRunPath}/${item.id}`} hx-push-url={itemPath} hx-target="#check-sheet-content" hx-swap="outerHTML">
-                    {item.label}
-                  </a>
-                ) : (
-                  <a href={`#question-${item.id}`} aria-label={`質問 ${item.label}`}>
-                    <span aria-hidden="true">? </span>{item.label}
-                  </a>
-                )}
-              </li>
-            )
-          })}
+          {items.map((item) => (
+            <li key={item.id}>
+              {item.type === 'SECTION' ? (
+                <a href={`${runPath}/${item.id}`} hx-boost="true" hx-target="#check-sheet-content" hx-swap="outerHTML">
+                  {item.label}
+                </a>
+              ) : (
+                <a href={`#question-${item.id}`} aria-label={`質問 ${item.label}`}>
+                  <span aria-hidden="true">? </span>{item.label}
+                </a>
+              )}
+            </li>
+          ))}
         </ul>
       </nav>
       {/* 右欄。現在の階層にある質問と回答欄を表示する。 */}

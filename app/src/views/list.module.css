@@ -2,16 +2,16 @@
   padding: 1rem;
 }
 
-.runList {
+.list {
   overflow-x: auto;
 }
 
-.runList table {
+.list table {
   border-collapse: collapse;
 }
 
-.runList th,
-.runList td {
+.list th,
+.list td {
   padding: 0.5rem 1rem 0.5rem 0;
   border-block-end: 1px solid #ddd;
   text-align: start;

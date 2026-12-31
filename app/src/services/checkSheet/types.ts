@@ -1,3 +1,27 @@
+export type CheckSheetListItem = {
+  id: string
+  name: string
+  description: string | null
+}
+
+export type CheckSheetAdminCandidate = {
+  id: string
+  name: string
+  employeeCode: string | null
+}
+
+export type CheckSheetCreateInput = {
+  name: string
+  description: string
+  adminUserId: string
+}
+
+export enum CheckSheetCreateResult {
+  Created = 'CREATED',
+  NameTaken = 'NAME_TAKEN',
+  InvalidAdmin = 'INVALID_ADMIN',
+}
+
 export type CheckSheetPageItem = {
   id: string
   label: string
@@ -9,6 +33,7 @@ export type CheckSheetPageItem = {
 }
 
 export type CheckSheetRunPage = {
+  checkSheetId: string
   sheetName: string
   dispatchName: string
   upNodeId: string | null
@@ -21,8 +46,12 @@ export type CheckSheetRunPage = {
 
 export type CheckSheetRunListItem = {
   id: string
-  sheetName: string
   dispatchName: string
   targetName: string | null
   status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
+}
+
+export type CheckSheetRunListPage = {
+  sheetName: string
+  runs: CheckSheetRunListItem[]
 }

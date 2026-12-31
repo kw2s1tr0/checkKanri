@@ -1,6 +1,6 @@
 import type { JSX } from 'hono/jsx/jsx-runtime'
+import styles from '@/views/list.module.css'
 import type { CheckSheetRunListViewProps } from './types'
-import styles from './page.module.css'
 
 const statusLabels: Record<CheckSheetRunListViewProps['runs'][number]['status'], string> = {
   DRAFT: '下書き',
@@ -9,16 +9,15 @@ const statusLabels: Record<CheckSheetRunListViewProps['runs'][number]['status'],
 }
 
 /** 実行の対象と進捗を表示し、チェックシートの詳細へ移動できるようにする。 */
-export function CheckSheetRunListView({ runs }: CheckSheetRunListViewProps): JSX.Element {
+export function CheckSheetRunListView({ sheetName, runs }: CheckSheetRunListViewProps): JSX.Element {
   return (
     <main class={styles.checkSheet}>
-      <h1>チェックシート実行一覧</h1>
+      <h1>{sheetName}の実行一覧</h1>
       {runs.length === 0 ? <p>チェックシートの実行はまだありません。</p> : (
-        <div class={styles.runList}>
+        <div class={styles.list}>
           <table>
             <thead>
               <tr>
-                <th scope="col">シート名</th>
                 <th scope="col">配布名</th>
                 <th scope="col">対象</th>
                 <th scope="col">進捗</th>
@@ -27,8 +26,7 @@ export function CheckSheetRunListView({ runs }: CheckSheetRunListViewProps): JSX
             <tbody>
               {runs.map((run) => (
                 <tr key={run.id}>
-                  <th scope="row"><a href={`/checkSheet/${run.id}`}>{run.sheetName}</a></th>
-                  <td>{run.dispatchName}</td>
+                  <th scope="row"><a href={`/checkSheet/${run.id}`}>{run.dispatchName}</a></th>
                   <td>{run.targetName ?? '未指定'}</td>
                   <td>{statusLabels[run.status]}</td>
                 </tr>

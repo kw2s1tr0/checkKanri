@@ -66,8 +66,8 @@ DECLARE
     store_definition uuid;
     department_definition uuid;
 BEGIN
-    INSERT INTO users (name, employee_code, role)
-    VALUES ('デモ全体管理者', 'DEMO000', 'ADMIN')
+    INSERT INTO users (id, name, employee_code, role)
+    VALUES ('fc22ef90-be73-4c23-8c37-138f45984b05', 'デモ全体管理者', 'DEMO000', 'ADMIN')
     ON CONFLICT (employee_code) DO NOTHING;
 
     -- 旧シードのデモ店長は、全体管理者を初めて追加するときにシート管理者だけにする。
@@ -119,6 +119,21 @@ BEGIN
     ON CONFLICT (user_id, master_value_id) DO NOTHING;
 END;
 $sample_users$;
+
+-- チェックシート一覧で、配布前のシートも確認できるようにする。
+WITH new_sheets AS (
+    INSERT INTO check_sheets (id, name, description, created_by)
+    SELECT sample.id, sample.name, sample.description, account.id
+    FROM (VALUES
+        ('18b9dbab-c38f-4dd5-8976-c369c297409a'::uuid, '開店チェック', '開店前に店内の清掃やレジの準備を確認します。'),
+        ('cac509fd-65bc-4a35-a122-4ff99f30feb1'::uuid, '月次設備点検', '毎月、空調・照明・防災設備の状態を確認します。')
+    ) AS sample(id, name, description)
+    JOIN users AS account ON account.employee_code = 'DEMO002'
+    ON CONFLICT (id) DO NOTHING
+    RETURNING id, created_by
+)
+INSERT INTO check_sheet_admins (check_sheet_id, user_id)
+SELECT id, created_by FROM new_sheets;
 
 -- 配布ごとに設問と工程を作り、その配布に店舗ごとの実行を用意する。
 DO $sample_dispatches$

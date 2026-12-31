@@ -1,11 +1,34 @@
 import { HTTPException } from 'hono/http-exception'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
-import type { CheckSheetParams } from './types'
+import type { CheckSheetCreateInput } from '@/services/checkSheet/types'
+import type { CheckSheetParams, CheckSheetRunListParams } from './types'
 
 const checkSheetParams: z.ZodType<CheckSheetParams> = z.object({
   runId: z.uuid(),
   nodeId: z.uuid().optional(),
+})
+
+const checkSheetRunListParams: z.ZodType<CheckSheetRunListParams> = z.object({
+  checkSheetId: z.uuid(),
+})
+
+export const checkSheetCreateSchema: z.ZodType<CheckSheetCreateInput> = z.object({
+  name: z.string({ error: 'シート名を入力してください。' }).trim()
+    .min(1, 'シート名を入力してください。')
+    .max(255, 'シート名は255文字以内で入力してください。'),
+  description: z.string({ error: '説明は文字で入力してください。' }).trim().default(''),
+  adminUserId: z.uuid({ error: 'チェックシート管理者を選択してください。' }),
+})
+
+/** 実行一覧のチェックシート ID を検証する。 */
+export const validateCheckSheetRunListParams = validator('param', (value: Record<string, string>): CheckSheetRunListParams => {
+  const params: z.ZodSafeParseResult<CheckSheetRunListParams> = checkSheetRunListParams.safeParse(value)
+  if (!params.success) {
+    throw new HTTPException(400)
+  }
+
+  return params.data
 })
 
 /** パスの実行 ID と項目 ID を検証し、形式が不正なら `400` にする。 */

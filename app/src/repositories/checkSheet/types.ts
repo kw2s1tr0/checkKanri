@@ -1,4 +1,18 @@
+export type CheckSheetListRow = {
+  id: string
+  name: string
+  description: string | null
+}
+
+export type CheckSheetInsert = {
+  name: string
+  description: string | null
+  adminUserId: string
+  creatorId: string
+}
+
 export type CheckSheetRun = {
+  checkSheetId: string
   sheetName: string
   dispatchName: string
   status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
@@ -8,7 +22,6 @@ export type CheckSheetRun = {
 
 export type CheckSheetRunListRow = {
   id: string
-  sheetName: string
   dispatchName: string
   targetName: string | null
   status: CheckSheetRun['status']
