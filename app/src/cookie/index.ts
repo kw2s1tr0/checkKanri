@@ -1,6 +1,7 @@
 import type { Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import type { Session } from './types'
+import type { Session } from '@/session/types'
+import type { SessionCookie } from './types'
 
 const sessionCookieName = 'checkkanri_session'
 
@@ -9,9 +10,15 @@ function sessionCookieOptions(secure: boolean) {
   return { path: '/', httpOnly: true, sameSite: 'Lax' as const, secure }
 }
 
-/** セッション識別子をリクエストのCookieから取り出す。 */
-export function getSessionToken(c: Context): string | undefined {
-  return getCookie(c, sessionCookieName)
+/** リクエストからセッションCookieを読み取り、値がなければnullを返す。 */
+export function getSessionCookie(c: Context): SessionCookie | null {
+  const token: string | undefined = getCookie(c, sessionCookieName)
+  if (!token) {
+    return null
+  }
+
+  const cookie: SessionCookie = { token }
+  return cookie
 }
 
 /** 新しいセッションの識別子を有効期間付きでCookieに設定する。 */

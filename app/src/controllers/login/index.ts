@@ -1,9 +1,10 @@
 import { type Context, Hono } from 'hono'
+import { clearSessionCookie, getSessionCookie, setSessionCookie } from '@/cookie'
+import type { SessionCookie } from '@/cookie/types'
 import { handleError } from '@/handlers/errors'
 import { httpStatus } from '@/http/status'
 import type { LoginService } from '@/services/login'
 import type { SessionStore } from '@/session'
-import { clearSessionCookie, getSessionToken, setSessionCookie } from '@/session/cookie'
 import type { Session, SessionUser } from '@/session/types'
 import { LoginView } from '@/views/login/page'
 import type { LoginViewProps } from '@/views/login/types'
@@ -46,9 +47,9 @@ export function loginController(
 
     // ログインし直した場合も、以前のセッションを使い続けないようにする。
     const session: Session = sessions.create(user)
-    const previous: string | undefined = getSessionToken(c)
-    if (previous) {
-      sessions.revoke(previous)
+    const previousCookie: SessionCookie | null = getSessionCookie(c)
+    if (previousCookie) {
+      sessions.revoke(previousCookie.token)
     }
 
     c.header('Cache-Control', 'no-store')
@@ -58,9 +59,9 @@ export function loginController(
 
   // セッションとCookieを削除し、デモログイン画面へ戻る。
   app.post('/logout', (c): Response => {
-    const token: string | undefined = getSessionToken(c)
-    if (token) {
-      sessions.revoke(token)
+    const cookie: SessionCookie | null = getSessionCookie(c)
+    if (cookie) {
+      sessions.revoke(cookie.token)
     }
 
     c.header('Cache-Control', 'no-store')

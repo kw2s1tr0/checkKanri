@@ -8,8 +8,8 @@ const sessionDurationSeconds = sessionDurationHours * secondsPerHour
 const sessionTokenBytes = 32
 
 export interface SessionStore {
-  /** 有効期限内のセッションから、ログイン時点のユーザー情報を返す。 */
-  getUser(token: string): SessionUser | null
+  /** 有効期限内のセッションを取得する。該当しなければnullを返す。 */
+  get(token: string): SessionData | null
 
   /** ユーザー情報を保持し、Cookieへ渡す識別子と有効期間を発行する。 */
   create(user: SessionUser): Session
@@ -23,7 +23,7 @@ export function createSessionStore(): SessionStore {
   const sessions: Map<string, SessionData> = new Map()
 
   return {
-    getUser(token: string): SessionUser | null {
+    get(token: string): SessionData | null {
       const session: SessionData | undefined = sessions.get(token)
       if (!session) {
         return null
@@ -34,7 +34,7 @@ export function createSessionStore(): SessionStore {
         return null
       }
 
-      return session.user
+      return session
     },
 
     create(user: SessionUser): Session {
@@ -50,10 +50,11 @@ export function createSessionStore(): SessionStore {
         token: randomBytes(sessionTokenBytes).toString('base64url'),
         maxAge: sessionDurationSeconds,
       }
-      sessions.set(session.token, {
+      const sessionData: SessionData = {
         user,
         expiresAt: now + session.maxAge * millisecondsPerSecond,
-      })
+      }
+      sessions.set(session.token, sessionData)
       return session
     },
 

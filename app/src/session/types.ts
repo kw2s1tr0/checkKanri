@@ -7,6 +7,6 @@ export type SessionUser = {
 }
 
 export type SessionData = {
-  user: SessionUser
-  expiresAt: number
+  readonly user: SessionUser
+  readonly expiresAt: number
 }

@@ -1,17 +1,19 @@
 import type { MiddlewareHandler } from 'hono'
-import type { AuthenticatedEnv, CurrentUser } from '@/context/types'
+import type { AuthenticatedEnv } from '@/context/types'
+import { getSessionCookie } from '@/cookie'
+import type { SessionCookie } from '@/cookie/types'
 import { httpStatus } from '@/http/status'
 import type { SessionStore } from '@/session'
-import { getSessionToken } from '@/session/cookie'
+import type { SessionData } from '@/session/types'
 
 /** セッションに入っているユーザーを現在のリクエストに設定する。 */
 export function createSessionMiddleware(sessions: SessionStore): MiddlewareHandler {
   return async (c, next): Promise<void> => {
-    const token: string | undefined = getSessionToken(c)
-    const user: CurrentUser | null = token ? sessions.getUser(token) : null
-    c.set('currentUser', user)
+    const cookie: SessionCookie | null = getSessionCookie(c)
+    const session: SessionData | null = cookie ? sessions.get(cookie.token) : null
+    c.set('currentUser', session?.user ?? null)
 
-    if (user) {
+    if (session) {
       c.header('Cache-Control', 'no-store')
     }
     await next()
