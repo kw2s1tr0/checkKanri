@@ -10,13 +10,3 @@ export type DispatchCreatePage = {
   organizations: DispatchChoice[]
   roles: DispatchChoice[]
 }
-
-export enum DispatchCreateResult {
-  Created = 'CREATED',
-  SheetNotFound = 'SHEET_NOT_FOUND',
-  Invalid = 'INVALID',
-}
-
-export type DispatchCreateOutcome =
-  | { result: DispatchCreateResult.Created | DispatchCreateResult.SheetNotFound }
-  | { result: DispatchCreateResult.Invalid; message: string }

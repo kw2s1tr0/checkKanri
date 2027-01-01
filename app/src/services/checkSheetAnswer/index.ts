@@ -1,89 +1,97 @@
+import { HTTPException } from 'hono/http-exception'
 import { getAnswerError, type AnswerContent } from '@/domain/checkSheetAnswer/specification'
 import { CheckSheetRun } from '@/domain/checkSheetRun/entity'
 import { CheckSheetStage } from '@/domain/checkSheetStage/entity'
 import type { CheckSheetAnswerRepository } from '@/repositories/checkSheetAnswer'
 import type { AnswerOptionRecord, AnswerQuestionRecord, AnswerRecord, AnswerRunRecord, AnswerStageRecord } from '@/repositories/checkSheetAnswer/types'
-import { AnswerResult, type AnswerOutcome, type SaveAnswerInput } from './types'
+import { AnswerInputError } from './errors'
+import type { SaveAnswerInput, SaveAnswerResult } from './types'
 
 export interface CheckSheetAnswerService {
   /** 進行中の工程の設問に対して回答を保存する。 */
-  save(input: SaveAnswerInput, userId: string): Promise<AnswerOutcome>
+  save(input: SaveAnswerInput, userId: string): Promise<SaveAnswerResult>
 
   /** 工程の必須回答を確認し、次の工程または実行全体の状態を更新する。 */
-  complete(runId: string, stageId: string, userId: string): Promise<AnswerOutcome>
+  complete(runId: string, stageId: string, userId: string): Promise<void>
 }
 
-function toRun(run: AnswerRunRecord, stages: AnswerStageRecord[]): CheckSheetRun {
-  return new CheckSheetRun(run.id, {
-    status: run.status, dueAt: run.dueAt,
-    stages: stages.map(({ id, status }) => new CheckSheetStage(id, status)),
+function toRun(runRecord: AnswerRunRecord, stageRecords: AnswerStageRecord[]): CheckSheetRun {
+  return new CheckSheetRun(runRecord.id, {
+    status: runRecord.status, dueAt: runRecord.dueAt,
+    stages: stageRecords.map(({ id, status }) => new CheckSheetStage(id, status)),
   })
 }
 
 export function createCheckSheetAnswerService(repository: CheckSheetAnswerRepository): CheckSheetAnswerService {
   return {
-    async save(input: SaveAnswerInput, userId: string): Promise<AnswerOutcome> {
-      const outcome: AnswerOutcome | null = await repository.withLockedRun<AnswerOutcome>(input.runId, async (record, tx) => {
-        const stages: AnswerStageRecord[] = await tx.findStages()
-        if (!stages.some(({ id }) => id === input.stageId)) {
-          return { result: AnswerResult.NotFound }
+    async save(input: SaveAnswerInput, userId: string): Promise<SaveAnswerResult> {
+      const result: SaveAnswerResult | null = await repository.withLockedRun(input.runId, async (runRecord, tx): Promise<SaveAnswerResult> => {
+        const stageRecords: AnswerStageRecord[] = await tx.findStages()
+        if (!stageRecords.some(({ id }) => id === input.stageId)) {
+          throw new HTTPException(404)
         }
         if (!await tx.isAssigned(input.stageId, userId)) {
-          return { result: AnswerResult.Forbidden }
+          throw new HTTPException(403)
         }
-        const run: CheckSheetRun = toRun(record, stages)
+        const run: CheckSheetRun = toRun(runRecord, stageRecords)
         if (!run.getEditableStageIds(new Date()).includes(input.stageId)) {
-          return { result: AnswerResult.Closed }
+          throw new HTTPException(409)
         }
 
-        const [question]: AnswerQuestionRecord[] = await tx.findQuestions(input.questionId)
-        if (!question) {
-          return { result: AnswerResult.NotFound }
+        const [questionRecord]: AnswerQuestionRecord[] = await tx.findQuestions(input.questionId)
+        if (!questionRecord) {
+          throw new HTTPException(404)
         }
-        const options: AnswerOptionRecord[] = await tx.findOptions(question.id)
-        const answer: AnswerContent = question.answerType === 'TEXT'
+        const optionRecords: AnswerOptionRecord[] = await tx.findOptions(questionRecord.id)
+        const answer: AnswerContent = questionRecord.answerType === 'TEXT'
           ? { selectedOptionId: null, text: input.answer.trim() || null }
           : { selectedOptionId: input.answer || null, text: input.comment.trim() || null }
-        const error: string | null = getAnswerError({ ...question, options }, answer)
-        if (error || (question.answerType === 'TEXT' && input.comment.trim())) {
-          return {
-            result: AnswerResult.Invalid, parentId: question.parentId, questionId: question.id,
-            message: error ?? 'この設問は自由記述で回答してください。',
-          }
+        const error: string | null = getAnswerError({ ...questionRecord, options: optionRecords }, answer)
+        if (error || (questionRecord.answerType === 'TEXT' && input.comment.trim())) {
+          throw new AnswerInputError(
+            error ?? 'この設問は自由記述で回答してください。',
+            { runId: input.runId, stageId: input.stageId, questionId: questionRecord.id, parentId: questionRecord.parentId },
+            { answer: input.answer, comment: input.comment },
+          )
         }
 
-        await tx.saveAnswer({ ...answer, stageId: input.stageId, questionId: question.id, userId })
-        return { result: AnswerResult.Saved, parentId: question.parentId }
+        await tx.saveAnswer({ ...answer, stageId: input.stageId, questionId: questionRecord.id, userId })
+        return { parentId: questionRecord.parentId }
       })
-      return outcome ?? { result: AnswerResult.NotFound }
+      if (result === null) {
+        throw new HTTPException(404)
+      }
+      return result
     },
 
-    async complete(runId: string, stageId: string, userId: string): Promise<AnswerOutcome> {
-      const outcome: AnswerOutcome | null = await repository.withLockedRun<AnswerOutcome>(runId, async (record, tx) => {
-        const stages: AnswerStageRecord[] = await tx.findStages()
-        if (!stages.some(({ id }) => id === stageId)) {
-          return { result: AnswerResult.NotFound }
+    async complete(runId: string, stageId: string, userId: string): Promise<void> {
+      const result: void | null = await repository.withLockedRun(runId, async (runRecord, tx): Promise<void> => {
+        const stageRecords: AnswerStageRecord[] = await tx.findStages()
+        if (!stageRecords.some(({ id }) => id === stageId)) {
+          throw new HTTPException(404)
         }
         if (!await tx.isAssigned(stageId, userId)) {
-          return { result: AnswerResult.Forbidden }
+          throw new HTTPException(403)
         }
-        const run: CheckSheetRun = toRun(record, stages)
+        const run: CheckSheetRun = toRun(runRecord, stageRecords)
         const now: Date = new Date()
         if (!run.getEditableStageIds(now).includes(stageId)) {
-          return { result: AnswerResult.Closed }
+          throw new HTTPException(409)
         }
 
         // 表示していない階層も含めて、完了に必要な回答を検証する。
-        const questions: AnswerQuestionRecord[] = await tx.findQuestions()
-        const options: AnswerOptionRecord[] = await tx.findOptions()
-        const answers: AnswerRecord[] = await tx.findAnswers(stageId)
-        const optionsByQuestion: Map<string, AnswerOptionRecord[]> = Map.groupBy(options, ({ questionId }) => questionId)
-        const answersByQuestion: Map<string, AnswerRecord> = new Map(answers.map((answer) => [answer.questionId, answer]))
-        for (const question of questions) {
-          const answer: AnswerContent = answersByQuestion.get(question.id) ?? { selectedOptionId: null, text: null }
-          const error: string | null = getAnswerError({ ...question, options: optionsByQuestion.get(question.id) ?? [] }, answer)
+        const questionRecords: AnswerQuestionRecord[] = await tx.findQuestions()
+        const optionRecords: AnswerOptionRecord[] = await tx.findOptions()
+        const answerRecords: AnswerRecord[] = await tx.findAnswers(stageId)
+        const optionsByQuestion: Map<string, AnswerOptionRecord[]> = Map.groupBy(optionRecords, ({ questionId }) => questionId)
+        const answersByQuestion: Map<string, AnswerRecord> = new Map(answerRecords.map((record) => [record.questionId, record]))
+        for (const questionRecord of questionRecords) {
+          const answer: AnswerContent = answersByQuestion.get(questionRecord.id) ?? { selectedOptionId: null, text: null }
+          const error: string | null = getAnswerError({ ...questionRecord, options: optionsByQuestion.get(questionRecord.id) ?? [] }, answer)
           if (error) {
-            return { result: AnswerResult.Invalid, parentId: question.parentId, questionId: question.id, message: `${question.label}：${error}` }
+            throw new AnswerInputError(`${questionRecord.label}：${error}`, {
+              runId, stageId, parentId: questionRecord.parentId, questionId: questionRecord.id,
+            })
           }
         }
 
@@ -94,9 +102,10 @@ export function createCheckSheetAnswerService(repository: CheckSheetAnswerReposi
         } else if (transition !== null) {
           await tx.startStage(transition, now)
         }
-        return { result: AnswerResult.Completed }
       })
-      return outcome ?? { result: AnswerResult.NotFound }
+      if (result === null) {
+        throw new HTTPException(404)
+      }
     },
   }
 }

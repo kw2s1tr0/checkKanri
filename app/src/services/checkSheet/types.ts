@@ -16,12 +16,6 @@ export type CheckSheetCreateInput = {
   adminUserId: string
 }
 
-export enum CheckSheetCreateResult {
-  Created = 'CREATED',
-  NameTaken = 'NAME_TAKEN',
-  InvalidAdmin = 'INVALID_ADMIN',
-}
-
 export type CheckSheetPageItem = {
   id: string
   label: string

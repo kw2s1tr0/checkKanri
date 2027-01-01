@@ -6,3 +6,9 @@ export type CheckSheetParams = {
 export type CheckSheetRunListParams = {
   checkSheetId: string
 }
+
+export type CheckSheetCreateForm = {
+  name: string
+  description: string
+  adminUserId: string
+}

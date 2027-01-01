@@ -41,35 +41,35 @@ export interface CheckSheetRepository {
 export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
   return {
     async findSheets(): Promise<CheckSheetListRow[]> {
-      const rows = await db<CheckSheetListRow[]>`
+      const records = await db<CheckSheetListRow[]>`
         SELECT id, name, description
         FROM check_sheets
         ORDER BY created_at DESC, id
       `
 
-      return [...rows]
+      return [...records]
     },
 
     async existsSheetName(name: string): Promise<boolean> {
-      const [row] = await db<[{ exists: boolean }]>`
+      const [record] = await db<[{ exists: boolean }]>`
         SELECT EXISTS (SELECT 1 FROM check_sheets WHERE name = ${name})
       `
 
-      return row.exists
+      return record.exists
     },
 
     async findSheetName(checkSheetId: string): Promise<string | null> {
-      const [sheet] = await db<[{ name: string }?]>`
+      const [sheetRecord] = await db<[{ name: string }?]>`
         SELECT name
         FROM check_sheets
         WHERE id = ${checkSheetId}
       `
 
-      return sheet?.name ?? null
+      return sheetRecord?.name ?? null
     },
 
     async findRuns(checkSheetId: string): Promise<CheckSheetRunListRow[]> {
-      const rows = await db<CheckSheetRunListRow[]>`
+      const records = await db<CheckSheetRunListRow[]>`
         SELECT run.id, dispatch.name AS "dispatchName",
                COALESCE(target_user.name, target_org.name) AS "targetName", run.status
         FROM check_sheet_runs AS run
@@ -80,11 +80,11 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         ORDER BY run.created_at DESC, run.id
       `
 
-      return [...rows]
+      return [...records]
     },
 
     async findRun(runId: string): Promise<CheckSheetRun | null> {
-      const [run] = await db<[CheckSheetRun?]>`
+      const [runRecord] = await db<[CheckSheetRun?]>`
         SELECT sheet.id AS "checkSheetId", sheet.name AS "sheetName",
                dispatch.name AS "dispatchName",
                run.status,
@@ -95,11 +95,11 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         WHERE run.id = ${runId}
       `
 
-      return run ?? null
+      return runRecord ?? null
     },
 
     async findItems(runId: string, parentId?: string): Promise<CheckSheetItem[]> {
-      const rows = await db<CheckSheetItem[]>`
+      const records = await db<CheckSheetItem[]>`
         SELECT item.id, item.question AS label, item.node_type AS type,
                item.answer_type AS "answerType", item.required,
                parent.parent_id AS "parentParentId"
@@ -114,11 +114,11 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         ORDER BY item.display_order
       `
 
-      return [...rows]
+      return [...records]
     },
 
     async findStages(runId: string): Promise<CheckSheetStage[]> {
-      const rows = await db<CheckSheetStage[]>`
+      const records = await db<CheckSheetStage[]>`
         SELECT stage.id, workflow.name, stage.status
         FROM check_sheet_run_groups AS stage
         JOIN check_sheet_groups AS workflow
@@ -128,11 +128,11 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         ORDER BY workflow.execution_order
       `
 
-      return [...rows]
+      return [...records]
     },
 
     async findOptions(runId: string, questionIds: string[]): Promise<CheckSheetOption[]> {
-      const rows = await db<CheckSheetOption[]>`
+      const records = await db<CheckSheetOption[]>`
         SELECT option.id, option.question_id AS "questionId", option.label,
                option.comment_mode AS "commentMode"
         FROM check_sheet_runs AS run
@@ -143,11 +143,11 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         ORDER BY option.display_order
       `
 
-      return [...rows]
+      return [...records]
     },
 
     async findStageAnswers(runId: string, questionIds: string[]): Promise<CheckSheetStageAnswer[]> {
-      const rows = await db<CheckSheetStageAnswer[]>`
+      const records = await db<CheckSheetStageAnswer[]>`
         SELECT stage.id AS "stageId",
                answer.question_id AS "questionId", answer.selected_option_id AS "selectedOptionId",
                answer.answer AS text
@@ -159,7 +159,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
           AND answer.question_id = ANY(${questionIds}::uuid[])
       `
 
-      return [...rows]
+      return [...records]
     },
   }
 }
@@ -177,7 +177,7 @@ export function createCheckSheetWriteRepository(db: Sql): CheckSheetWriteReposit
   return {
     async createSheet({ name, description, adminUserId, creatorId }: CheckSheetInsert): Promise<boolean> {
       return db.begin(async (tx): Promise<boolean> => {
-        const [sheet] = await tx<[{ id: string }]>`
+        const [sheetRecord] = await tx<[{ id: string }]>`
           INSERT INTO check_sheets (name, description, created_by)
           VALUES (${name}, ${description}, ${creatorId})
           RETURNING id
@@ -185,7 +185,7 @@ export function createCheckSheetWriteRepository(db: Sql): CheckSheetWriteReposit
 
         await tx`
           INSERT INTO check_sheet_admins (check_sheet_id, user_id)
-          VALUES (${sheet.id}, ${adminUserId})
+          VALUES (${sheetRecord.id}, ${adminUserId})
         `
         return true
       })

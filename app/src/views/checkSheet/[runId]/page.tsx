@@ -73,6 +73,7 @@ export function CheckSheetContentView({
                 <h3 class={styles.questionTitle}>{question.label}</h3>
                 {answerError?.questionId === question.id && <p role="alert">{answerError.message}</p>}
                 <form method="post" action={`/checkSheet/answers/${runId}/questions/${question.id}`}>
+                  {parentId && <input type="hidden" name="parentId" value={parentId} />}
                   {/* この設問で表示する工程を選ぶ。 */}
                   {stages.length > 0 && (
                     <label>

@@ -9,10 +9,10 @@ export interface CheckSheetAccessService {
 export function createCheckSheetAccessService(repository: CheckSheetAccessRepository): CheckSheetAccessService {
   return {
     async getAccess(user: AccessUser, input: CheckSheetAccessInput = {}): Promise<CheckSheetAccess> {
-      const [runs, managedSheetIds] = await Promise.all([
+      const [runRecords, managedSheetIds] = await Promise.all([
         repository.findRunAccess(user.id, input), repository.findManagedSheetIds(user.id, input.checkSheetId),
       ])
-      return new CheckSheetAccess(user.role, new Set(managedSheetIds), runs)
+      return new CheckSheetAccess(user.role, new Set(managedSheetIds), runRecords)
     },
   }
 }

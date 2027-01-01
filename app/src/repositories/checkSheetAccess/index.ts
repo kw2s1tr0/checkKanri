@@ -10,7 +10,7 @@ export interface CheckSheetAccessRepository {
 export async function findRunAccess(
   sql: Sql | TransactionSql, userId: string, { runId, checkSheetId }: RunAccessQuery = {},
 ): Promise<RunAccessRecord[]> {
-  const rows = await sql<RunAccessRecord[]>`
+  const records = await sql<RunAccessRecord[]>`
     WITH RECURSIVE
     memberships AS (
       SELECT master_value_id FROM user_master_values WHERE user_id = ${userId}
@@ -96,18 +96,18 @@ export async function findRunAccess(
       ARRAY(SELECT stage.id FROM assigned_stages AS stage WHERE stage.run_id = runs.id) AS "assignedStageIds"
     FROM runs
   `
-  return [...rows]
+  return [...records]
 }
 
 export function createCheckSheetAccessRepository(db: Sql): CheckSheetAccessRepository {
   return {
     async findManagedSheetIds(userId: string, checkSheetId?: string): Promise<string[]> {
-      const rows = await db<{ id: string }[]>`
+      const records = await db<{ id: string }[]>`
         SELECT check_sheet_id AS id FROM check_sheet_admins
         WHERE user_id = ${userId}
           ${checkSheetId ? db`AND check_sheet_id = ${checkSheetId}` : db``}
       `
-      return rows.map(({ id }) => id)
+      return records.map(({ id }) => id)
     },
 
     async findRunAccess(userId: string, query?: RunAccessQuery): Promise<RunAccessRecord[]> {

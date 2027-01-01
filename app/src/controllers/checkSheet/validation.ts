@@ -2,7 +2,8 @@ import { HTTPException } from 'hono/http-exception'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
 import type { CheckSheetCreateInput } from '@/services/checkSheet/types'
-import type { CheckSheetParams, CheckSheetRunListParams } from './types'
+import { CheckSheetCreateFormError } from './errors'
+import type { CheckSheetCreateForm, CheckSheetParams, CheckSheetRunListParams } from './types'
 
 const checkSheetParams: z.ZodType<CheckSheetParams> = z.object({
   runId: z.uuid(),
@@ -13,13 +14,33 @@ const checkSheetRunListParams: z.ZodType<CheckSheetRunListParams> = z.object({
   checkSheetId: z.uuid(),
 })
 
-export const checkSheetCreateSchema: z.ZodType<CheckSheetCreateInput> = z.object({
+const checkSheetCreateSchema: z.ZodType<CheckSheetCreateInput> = z.object({
   name: z.string({ error: 'シート名を入力してください。' }).trim()
     .min(1, 'シート名を入力してください。')
     .max(255, 'シート名は255文字以内で入力してください。'),
   description: z.string({ error: '説明は文字で入力してください。' }).trim().default(''),
   adminUserId: z.uuid({ error: 'チェックシート管理者を選択してください。' }),
 })
+
+const checkSheetStageQuery = z.object({ stageId: z.uuid().optional() })
+
+/** フォームを再表示するときに使える入力値を取得する。 */
+export function readCheckSheetCreateForm(body: Record<string, unknown>): CheckSheetCreateForm {
+  return {
+    name: typeof body.name === 'string' ? body.name : '',
+    description: typeof body.description === 'string' ? body.description : '',
+    adminUserId: typeof body.adminUserId === 'string' ? body.adminUserId : '',
+  }
+}
+
+export function validateCheckSheetCreateForm(body: Record<string, unknown>): CheckSheetCreateInput {
+  const parsed: z.ZodSafeParseResult<CheckSheetCreateInput> = checkSheetCreateSchema.safeParse(body)
+  if (!parsed.success) {
+    const message: string = parsed.error.issues[0]?.message ?? '入力内容を確認してください。'
+    throw new CheckSheetCreateFormError(message, readCheckSheetCreateForm(body))
+  }
+  return parsed.data
+}
 
 /** 実行一覧のチェックシート ID を検証する。 */
 export const validateCheckSheetRunListParams = validator('param', (value: Record<string, string>): CheckSheetRunListParams => {
@@ -39,4 +60,13 @@ export const validateCheckSheetParams = validator('param', (value: Record<string
   }
 
   return params.data
+})
+
+/** 回答保存後に表示する工程の ID を検証する。 */
+export const validateCheckSheetStageQuery = validator('query', (value) => {
+  const query = checkSheetStageQuery.safeParse(value)
+  if (!query.success) {
+    throw new HTTPException(400)
+  }
+  return query.data
 })

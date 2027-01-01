@@ -9,43 +9,37 @@ import { checkSheetDispatchController } from '@/controllers/checkSheetDispatch'
 import { errorPageController } from '@/controllers/errors'
 import { loginController } from '@/controllers/login'
 import { handleError, handleNotFound } from '@/handlers/errors'
-import { createRequireSheetAdmin } from '@/middleware/checkSheetAuthorization'
+import { authenticationMiddleware, createSessionMiddleware } from '@/middleware/authentication'
 import { htmxMiddleware } from '@/middleware/htmx'
-import { createSessionMiddleware, requireLogin } from '@/middleware/requireLogin'
 import { createCheckSheetRepository, createCheckSheetWriteRepository } from '@/repositories/checkSheet'
 import { createCheckSheetAccessRepository } from '@/repositories/checkSheetAccess'
 import { createCheckSheetAnswerRepository } from '@/repositories/checkSheetAnswer'
 import { createCheckSheetDispatchRepository } from '@/repositories/checkSheetDispatch'
-import { createLoginRepository } from '@/repositories/login'
 import { createUserRepository } from '@/repositories/user'
 import { createCheckSheetService, type CheckSheetService } from '@/services/checkSheet'
 import { createCheckSheetAccessService, type CheckSheetAccessService } from '@/services/checkSheetAccess'
 import { createCheckSheetAnswerService, type CheckSheetAnswerService } from '@/services/checkSheetAnswer'
 import { createCheckSheetDispatchService, type CheckSheetDispatchService } from '@/services/checkSheetDispatch'
 import { createLoginService, type LoginService } from '@/services/login'
-import { createOidcClient, readLoginSettings } from '@/services/login/oidc'
+import { createSessionStore, type SessionStore } from '@/session'
 import { Layout } from '@/views/layout'
 
 export function createApp(): Hono {
   const app: Hono = new Hono()
   const db: Sql = postgres(process.env.DATABASE_URL ?? '')
-  const sheets = createCheckSheetRepository(db)
-  const users = createUserRepository(db)
+  const checkSheetRepository = createCheckSheetRepository(db)
+  const userRepository = createUserRepository(db)
+  const accessService: CheckSheetAccessService = createCheckSheetAccessService(createCheckSheetAccessRepository(db))
   const dispatchService: CheckSheetDispatchService = createCheckSheetDispatchService(
-    sheets, createCheckSheetDispatchRepository(db), users,
+    checkSheetRepository, createCheckSheetDispatchRepository(db), userRepository, accessService,
   )
-  const access: CheckSheetAccessService = createCheckSheetAccessService(createCheckSheetAccessRepository(db))
   const checkSheetService: CheckSheetService = createCheckSheetService(
-    sheets,
+    checkSheetRepository,
     createCheckSheetWriteRepository(db),
-    users,
+    userRepository,
   )
-  const loginSettings = readLoginSettings(process.env)
-  const login: LoginService = createLoginService(
-    createLoginRepository(db), users, loginSettings ? createOidcClient(loginSettings) : null,
-    import.meta.env.DEV && loginSettings === null,
-  )
-  const secureCookies: boolean = loginSettings ? loginSettings.redirectUri.protocol === 'https:' : !import.meta.env.DEV
+  const sessionStore: SessionStore = createSessionStore()
+  const loginService: LoginService = createLoginService(userRepository)
 
   app.use('*', htmxMiddleware)
   app.use('*', jsxRenderer(Layout))
@@ -59,19 +53,22 @@ export function createApp(): Hono {
     onFound: (_path: string, c: Context): void => c.header('Cache-Control', 'no-cache'),
   }))
 
-  app.use('*', createSessionMiddleware(login))
-  app.use('*', csrf(loginSettings ? { origin: loginSettings.redirectUri.origin } : undefined))
+  app.use('*', createSessionMiddleware(sessionStore))
+  app.use('*', csrf())
 
   app.notFound(handleNotFound)
   app.onError(handleError)
 
-  app.get('/', (c: Context): Response => c.redirect('/checkSheet/list'))
-  const answers: CheckSheetAnswerService = createCheckSheetAnswerService(createCheckSheetAnswerRepository(db))
-  app.route('/checkSheet/dispatches', checkSheetDispatchController(dispatchService, requireLogin, createRequireSheetAdmin(access)))
-  app.route('/checkSheet/answers', checkSheetAnswerController(answers, checkSheetService, access, requireLogin))
-  app.route('/checkSheet', checkSheetController(checkSheetService, access, requireLogin))
-  app.route('/login', loginController(login, secureCookies))
+  app.route('/', loginController(loginService, sessionStore, !import.meta.env.DEV))
   app.route('/errors', errorPageController())
+
+  // 公開ルートのあとに登録し、以降の業務ルートをログイン必須にする。
+  app.use('*', authenticationMiddleware)
+  app.get('/', (c: Context): Response => c.redirect('/checkSheet/list'))
+  const answerService: CheckSheetAnswerService = createCheckSheetAnswerService(createCheckSheetAnswerRepository(db))
+  app.route('/checkSheet/dispatches', checkSheetDispatchController(dispatchService))
+  app.route('/checkSheet/answers', checkSheetAnswerController(answerService, checkSheetService, accessService))
+  app.route('/checkSheet', checkSheetController(checkSheetService, accessService))
 
   return app
 }

@@ -1,8 +1,6 @@
-export type CurrentUser = {
-  id: string
-  name: string
-  role: 'ADMIN' | 'MEMBER'
-}
+import type { SessionUser } from '@/session/types'
+
+export type CurrentUser = SessionUser
 
 /** ログイン必須のハンドラーで使えるContextの変数。 */
 export type AuthenticatedEnv = {

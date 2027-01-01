@@ -1,1 +1,1 @@
-export type DemoLoginForm = { employeeCode: string }
+export type DemoLoginForm = { userId: string }

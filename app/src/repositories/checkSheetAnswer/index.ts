@@ -24,47 +24,47 @@ export interface CheckSheetAnswerRepository {
 function createAnswerRunTransaction(tx: TransactionSql, run: AnswerRunRecord): AnswerRunTransaction {
   return {
     async isAssigned(stageId: string, userId: string): Promise<boolean> {
-      const [access] = await findRunAccess(tx, userId, { runId: run.id })
-      return access?.assignedStageIds.includes(stageId) ?? false
+      const [accessRecord] = await findRunAccess(tx, userId, { runId: run.id })
+      return accessRecord?.assignedStageIds.includes(stageId) ?? false
     },
 
     async findStages(): Promise<AnswerStageRecord[]> {
-      const stages = await tx<AnswerStageRecord[]>`
+      const stageRecords = await tx<AnswerStageRecord[]>`
         SELECT stage.id, stage.status
         FROM check_sheet_run_groups AS stage
         JOIN check_sheet_groups AS workflow ON workflow.id = stage.group_id
         WHERE stage.run_id = ${run.id}
         ORDER BY workflow.execution_order
       `
-      return [...stages]
+      return [...stageRecords]
     },
 
     async findQuestions(questionId?: string): Promise<AnswerQuestionRecord[]> {
-      const questions = await tx<AnswerQuestionRecord[]>`
+      const questionRecords = await tx<AnswerQuestionRecord[]>`
         SELECT id, parent_id AS "parentId", question AS label, answer_type AS "answerType", required
         FROM check_sheet_questions
         WHERE dispatch_id = ${run.dispatchId} AND node_type = 'QUESTION'
           ${questionId === undefined ? tx`` : tx`AND id = ${questionId}`}
       `
-      return [...questions]
+      return [...questionRecords]
     },
 
     async findOptions(questionId?: string): Promise<AnswerOptionRecord[]> {
-      const options = await tx<AnswerOptionRecord[]>`
+      const optionRecords = await tx<AnswerOptionRecord[]>`
         SELECT id, question_id AS "questionId", comment_mode AS "commentMode"
         FROM check_sheet_question_options
         WHERE dispatch_id = ${run.dispatchId}
           ${questionId === undefined ? tx`` : tx`AND question_id = ${questionId}`}
       `
-      return [...options]
+      return [...optionRecords]
     },
 
     async findAnswers(stageId: string): Promise<AnswerRecord[]> {
-      const answers = await tx<AnswerRecord[]>`
+      const answerRecords = await tx<AnswerRecord[]>`
         SELECT question_id AS "questionId", selected_option_id AS "selectedOptionId", answer AS text
         FROM check_sheet_answers WHERE run_group_id = ${stageId}
       `
-      return [...answers]
+      return [...answerRecords]
     },
 
     async saveAnswer({ stageId, questionId, userId, selectedOptionId, text }: AnswerSaveRecord): Promise<void> {
@@ -115,14 +115,14 @@ export function createCheckSheetAnswerRepository(db: Sql): CheckSheetAnswerRepos
     ): Promise<T | null> {
       // 業務判定の読み取りから更新までが同じロックの範囲に入る。
       return db.begin(async (tx): Promise<T | null> => {
-        const [run] = await tx<[AnswerRunRecord?]>`
+        const [runRecord] = await tx<[AnswerRunRecord?]>`
           SELECT run.id, run.status, run.dispatch_id AS "dispatchId", dispatch.due_at AS "dueAt"
           FROM check_sheet_runs AS run
           JOIN check_sheet_dispatches AS dispatch ON dispatch.id = run.dispatch_id
           WHERE run.id = ${runId}
           FOR UPDATE OF run
         `
-        return run ? action(run, createAnswerRunTransaction(tx, run)) : null
+        return runRecord ? action(runRecord, createAnswerRunTransaction(tx, runRecord)) : null
       })
     },
   }

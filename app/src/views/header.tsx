@@ -9,11 +9,11 @@ export function Header(): JSX.Element {
       <strong>checkKanri</strong>{' '}
       <a href="/checkSheet/list">チェックシート一覧</a>{' '}
       {currentUser ? (
-        <form method="post" action="/login/logout" style={{ display: 'inline' }}>
+        <form method="post" action="/logout" style={{ display: 'inline' }}>
           <span>{currentUser.name}</span>{' '}
           <button type="submit">ログアウト</button>
         </form>
-      ) : <a href="/login">ログイン</a>}
+      ) : <a href="/dev/login">ログイン</a>}
     </header>
   )
 }

@@ -1,86 +1,56 @@
 import { Hono, type Context } from 'hono'
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { HTTPException } from 'hono/http-exception'
-import { sessionCookieName } from '@/middleware/requireLogin'
+import { handleError } from '@/handlers/errors'
 import type { LoginService } from '@/services/login'
-import { LoginResult, type LoginOutcome, type OidcLoginRequest } from '@/services/login/types'
+import type { SessionStore } from '@/session'
+import { clearSessionCookie, getSessionToken, setSessionCookie } from '@/session/cookie'
+import type { Session, SessionUser } from '@/session/types'
 import { LoginView } from '@/views/login/page'
 import type { LoginViewProps } from '@/views/login/types'
+import { DemoLoginFormError } from './errors'
 import type { DemoLoginForm } from './types'
+import { validateDemoLoginForm } from './validation'
 
-const oidcCookieName: string = 'checkkanri_oidc'
-
-export function loginController(service: LoginService, secureCookies: boolean): Hono {
+export function loginController(service: LoginService, sessions: SessionStore, secureCookies: boolean): Hono {
   const app: Hono = new Hono()
-  const sessionCookie = { path: '/', httpOnly: true, sameSite: 'Lax' as const, secure: secureCookies }
-  const oidcCookie = { ...sessionCookie, path: '/login' }
 
   async function renderLogin(c: Context, error?: string): Promise<Response> {
     c.header('Cache-Control', 'no-store')
-    const props: LoginViewProps = { oidcAvailable: service.oidcAvailable, demoUsers: await service.getDemoUsers(), error }
-    return c.render(LoginView(props), { title: 'ログイン' })
+    const props: LoginViewProps = { demoUsers: await service.getDemoUsers(), error }
+    return c.render(LoginView(props), { title: 'デモログイン' })
   }
 
-  async function finishLogin(c: Context, outcome: LoginOutcome): Promise<Response> {
-    c.header('Cache-Control', 'no-store')
-    if (outcome.result !== LoginResult.SignedIn) {
-      c.status(outcome.result === LoginResult.UnknownUser ? 403 : 400)
-      return renderLogin(c, outcome.result === LoginResult.UnknownUser
-        ? '有効な業務ユーザーが見つかりません。'
-        : 'ログインできませんでした。もう一度お試しください。')
+  app.onError((error, c): Response | Promise<Response> => {
+    if (error instanceof DemoLoginFormError) {
+      c.status(400)
+      return renderLogin(c, error.message)
     }
+    return handleError(error, c)
+  })
 
-    const previous: string | undefined = getCookie(c, sessionCookieName)
+  app.get('/dev/login', (c): Promise<Response> => renderLogin(c))
+
+  app.post('/dev/login', async (c): Promise<Response> => {
+    const body: Record<string, unknown> = await c.req.parseBody({ all: true })
+    const form: DemoLoginForm = validateDemoLoginForm(body)
+    const user: SessionUser = await service.getLoginUser(form.userId)
+    const session: Session = sessions.create(user)
+    const previous: string | undefined = getSessionToken(c)
     if (previous) {
-      await service.logout(previous)
+      sessions.revoke(previous)
     }
-    setCookie(c, sessionCookieName, outcome.session.token, { ...sessionCookie, maxAge: outcome.session.maxAge })
+    c.header('Cache-Control', 'no-store')
+    setSessionCookie(c, session, secureCookies)
     return c.redirect('/checkSheet/list', 303)
-  }
-
-  app.get('/', (c): Promise<Response> => renderLogin(c))
-
-  app.get('/oidc', async (c): Promise<Response> => {
-    const request: OidcLoginRequest | null = await service.beginOidc()
-    if (request === null) {
-      return c.notFound()
-    }
-    c.header('Cache-Control', 'no-store')
-    setCookie(c, oidcCookieName, request.token, { ...oidcCookie, maxAge: request.maxAge })
-    return c.redirect(request.url.href, 303)
   })
 
-  app.get('/callback', async (c): Promise<Response> => {
-    c.header('Referrer-Policy', 'no-referrer')
-    const token: string | undefined = getCookie(c, oidcCookieName)
-    deleteCookie(c, oidcCookieName, oidcCookie)
-    if (!token) {
-      return finishLogin(c, { result: LoginResult.InvalidResponse })
-    }
-    const outcome: LoginOutcome = await service.completeOidc(token, new URL(c.req.url).searchParams)
-    return finishLogin(c, outcome)
-  })
-
-  app.post('/demo', async (c): Promise<Response> => {
-    if (!service.demoAvailable) {
-      return c.notFound()
-    }
-    const employeeCode: FormDataEntryValue | null = (await c.req.formData()).get('employeeCode')
-    if (typeof employeeCode !== 'string') {
-      throw new HTTPException(400)
-    }
-    const form: DemoLoginForm = { employeeCode }
-    return finishLogin(c, await service.completeDemo(form.employeeCode))
-  })
-
-  app.post('/logout', async (c): Promise<Response> => {
-    const token: string | undefined = getCookie(c, sessionCookieName)
+  app.post('/logout', (c): Response => {
+    const token: string | undefined = getSessionToken(c)
     if (token) {
-      await service.logout(token)
+      sessions.revoke(token)
     }
     c.header('Cache-Control', 'no-store')
-    deleteCookie(c, sessionCookieName, sessionCookie)
-    return c.redirect('/login', 303)
+    clearSessionCookie(c, secureCookies)
+    return c.redirect('/dev/login', 303)
   })
 
   return app
