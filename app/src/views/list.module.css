@@ -13,6 +13,6 @@
 .list th,
 .list td {
   padding: 0.5rem 1rem 0.5rem 0;
-  border-block-end: 1px solid #ddd;
+  border-block-end: 1px solid rgb(221 221 221);
   text-align: start;
 }

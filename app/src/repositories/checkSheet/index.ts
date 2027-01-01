@@ -1,5 +1,14 @@
 import type { Sql } from 'postgres'
-import type { CheckSheetInsert, CheckSheetItem, CheckSheetListRow, CheckSheetOption, CheckSheetRun, CheckSheetRunListRow, CheckSheetStage, CheckSheetStageAnswer } from './types'
+import type {
+  CheckSheetInsert,
+  CheckSheetItem,
+  CheckSheetListRow,
+  CheckSheetOption,
+  CheckSheetRun,
+  CheckSheetRunListRow,
+  CheckSheetStage,
+  CheckSheetStageAnswer,
+} from './types'
 
 export interface CheckSheetRepository {
   /** チェックシート本体を作成日時の新しい順に取得する。 */
@@ -38,6 +47,7 @@ export interface CheckSheetRepository {
   findStageAnswers(runId: string, questionIds: string[]): Promise<CheckSheetStageAnswer[]>
 }
 
+/** チェックシートや実行の参照に使うリポジトリを生成する。 */
 export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
   return {
     async findSheets(): Promise<CheckSheetListRow[]> {
@@ -173,9 +183,10 @@ export interface CheckSheetWriteRepository {
   createSheet(input: CheckSheetInsert): Promise<boolean>
 }
 
+/** チェックシート本体と管理者を登録するリポジトリを生成する。 */
 export function createCheckSheetWriteRepository(db: Sql): CheckSheetWriteRepository {
   return {
-    async createSheet({ name, description, adminUserId, creatorId }: CheckSheetInsert): Promise<boolean> {
+    createSheet({ name, description, adminUserId, creatorId }: CheckSheetInsert): Promise<boolean> {
       return db.begin(async (tx): Promise<boolean> => {
         const [sheetRecord] = await tx<[{ id: string }]>`
           INSERT INTO check_sheets (name, description, created_by)

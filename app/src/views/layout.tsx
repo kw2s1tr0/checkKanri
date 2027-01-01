@@ -1,14 +1,15 @@
 import type { Child } from 'hono/jsx'
 import type { JSX } from 'hono/jsx/jsx-runtime'
 import { Script, Stylesheet } from '@/views/components/Script'
-import { Header } from './header'
 import { Footer } from './footer'
+import { Header } from './header'
 
 type Props = {
   title: string
   children?: Child
 }
 
+/** 共通のスタイル、ヘッダーとフッターを含むHTML文書を描画する。 */
 export function Layout({ title, children }: Props): JSX.Element {
   return (
     <html lang="ja">

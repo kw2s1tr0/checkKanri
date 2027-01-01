@@ -18,10 +18,14 @@ body > footer {
 }
 
 body > header {
-  border-block-end: 1px solid #ddd;
+  border-block-end: 1px solid rgb(221 221 221);
+}
+
+body > header .logout-form {
+  display: inline;
 }
 
 body > footer {
   margin-block-start: auto;
-  border-block-start: 1px solid #ddd;
+  border-block-start: 1px solid rgb(221 221 221);
 }

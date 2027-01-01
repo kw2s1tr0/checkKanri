@@ -1,4 +1,5 @@
 import type { JSX } from 'hono/jsx/jsx-runtime'
+// biome-ignore lint/correctness/noUnresolvedImports: CSS Modulesの既定エクスポートはViteが生成する。
 import styles from '@/views/list.module.css'
 import type { CheckSheetRunListViewProps } from './types'
 
@@ -9,12 +10,23 @@ const statusLabels: Record<CheckSheetRunListViewProps['runs'][number]['status'],
 }
 
 /** 実行の対象と進捗を表示し、チェックシートの詳細へ移動できるようにする。 */
-export function CheckSheetRunListView({ checkSheetId, sheetName, runs, canDispatch }: CheckSheetRunListViewProps): JSX.Element {
+export function CheckSheetRunListView({
+  checkSheetId,
+  sheetName,
+  runs,
+  canDispatch,
+}: CheckSheetRunListViewProps): JSX.Element {
   return (
     <main class={styles.checkSheet}>
       <h1>{sheetName}の実行一覧</h1>
-      {canDispatch && <p><a href={`/checkSheet/dispatches/${checkSheetId}/new`}>配布を作成</a></p>}
-      {runs.length === 0 ? <p>チェックシートの実行はまだありません。</p> : (
+      {canDispatch === true && (
+        <p>
+          <a href={`/checkSheet/dispatches/${checkSheetId}/new`}>配布を作成</a>
+        </p>
+      )}
+      {runs.length === 0 ? (
+        <p>チェックシートの実行はまだありません。</p>
+      ) : (
         <div class={styles.list}>
           <table>
             <thead>
@@ -27,7 +39,9 @@ export function CheckSheetRunListView({ checkSheetId, sheetName, runs, canDispat
             <tbody>
               {runs.map((run) => (
                 <tr key={run.id}>
-                  <th scope="row"><a href={`/checkSheet/${run.id}`}>{run.dispatchName}</a></th>
+                  <th scope="row">
+                    <a href={`/checkSheet/${run.id}`}>{run.dispatchName}</a>
+                  </th>
                   <td>{run.targetName ?? '未指定'}</td>
                   <td>{statusLabels[run.status]}</td>
                 </tr>

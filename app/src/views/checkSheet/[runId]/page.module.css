@@ -25,7 +25,7 @@
 
 .items li {
   padding-block: 0.5rem;
-  border-block-end: 1px solid #ddd;
+  border-block-end: 1px solid rgb(221 221 221);
 }
 
 .questions {
@@ -55,7 +55,7 @@
 
 .choices {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #767676;
+  border: 1px solid rgb(118 118 118);
 }
 
 .option {
@@ -66,6 +66,7 @@
   display: block;
   inline-size: 100%;
   font: inherit;
+  /* biome-ignore lint/suspicious/useBaseline: 対応ブラウザーでは回答欄のサイズ変更を止める。 */
   resize: none;
 }
 

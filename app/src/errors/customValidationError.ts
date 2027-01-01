@@ -1,8 +1,9 @@
 /** 入力値を保持してフォームを再表示するための検証エラー。 */
-export class CustomValidationError<TForm> extends Error {
-  readonly form: TForm
+export class CustomValidationError<Form> extends Error {
+  readonly form: Form
 
-  constructor(message: string, form: TForm) {
+  /** 再表示するフォームの入力値と、利用者に伝えるメッセージを保持する。 */
+  constructor(message: string, form: Form) {
     super(message)
     this.form = form
   }

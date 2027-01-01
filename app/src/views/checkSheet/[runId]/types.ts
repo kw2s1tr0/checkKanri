@@ -26,3 +26,12 @@ export type CheckSheetRunViewProps = {
     form?: { answer: string; comment: string }
   }
 }
+
+export type AnswerOptionViewProps = {
+  option: CheckSheetViewItem['options'][number]
+  answerName: string
+  commentName: string
+  selected: boolean
+  required: boolean
+  comment: string
+}

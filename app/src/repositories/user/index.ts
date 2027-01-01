@@ -12,6 +12,7 @@ export interface UserRepository {
   findActiveUsers(): Promise<UserListRow[]>
 }
 
+/** 業務ユーザーをIDや有効状態から取得するリポジトリを生成する。 */
 export function createUserRepository(db: Sql): UserRepository {
   return {
     async findById(userId: string): Promise<UserRow | null> {

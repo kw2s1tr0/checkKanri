@@ -15,6 +15,24 @@
 本番用には `pnpm build` で型チェックとビルドを行い、`pnpm start` で起動します。サーバーは `dist/server/`、配信用のJSとCSSは `dist/client/` に出力されます。
 
 
+## Lint とフォーマット
+
+`app/` で次のコマンドを実行します。
+
+| コマンド | 処理 |
+| --- | --- |
+| `pnpm lint` | Biome で TypeScript、TSX、CSS を含むソースを検査する |
+| `pnpm format` | Biome のフォーマッターでファイルを整形する |
+| `pnpm check` | Lint、フォーマット、import の順序を確認する |
+
+型チェックは `pnpm build` で実行します。
+
+Lint は Biome の `all` プリセットを基準にし、警告もコマンドの失敗として扱います。Hono のサーバー描画用 JSX では他の JSX フレームワーク向けのルールを外し、HTMX と HTML の属性名を許可します。Vite が解決する拡張子なしの import、Node.js 専用ファイルとエントリーポイントの設定は `biome.json` に記載し、CSS Modules の既定エクスポートは該当する import で許可します。
+
+共通 CSS と CSS Modules はどちらも検査対象です。CSS の色を直接指定するときは `rgb()` などの色関数を使います。画面の固定文言は JSX に置き、データ型は `type`、Repository と Service の契約はメソッド形式の `interface` にします。
+
+三項演算子は条件が一つの場合に使えます。入れ子は Lint で検出します。関数の行数は空行を除いて100行を目安とし、シークレット検出の誤検知は確認済みの表示文言だけを個別に抑制します。
+
 ## 開発用DBを初期化する
 
 開発用スキーマは [`db/migrations/20261206210300_create_development_schema.sql`](db/migrations/20261206210300_create_development_schema.sql) にまとめています。新規DBには dbmate でこの定義を適用します。適用済みのDBに統合ファイルの変更が自動で反映されることはありません。

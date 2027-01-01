@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import process from 'node:process'
 import { serve } from '@hono/node-server'
 import type { Hono } from 'hono'
 import { createApp } from '@/app'

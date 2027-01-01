@@ -1,0 +1,188 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": ["src/**", "vite.config.ts", "tsconfig.json", "package.json", "biome.json"]
+  },
+  "linter": {
+    "rules": {
+      "preset": "all",
+      "correctness": {
+        "useImportExtensions": "off"
+      },
+      "complexity": {
+        "noExcessiveLinesPerFunction": {
+          "level": "info",
+          "options": { "maxLines": 100, "skipBlankLines": true }
+        }
+      },
+      "style": {
+        "noTernary": "off",
+        "noNestedTernary": "error",
+        "useConsistentMethodSignatures": {
+          "level": "error",
+          "options": { "style": "method" }
+        },
+        "useConsistentTypeDefinitions": {
+          "level": "error",
+          "options": { "style": "type" }
+        },
+        "noHexColors": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "src/repositories/**/index.ts",
+        "src/services/**/index.ts",
+        "src/session/index.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "useConsistentTypeDefinitions": {
+              "level": "error",
+              "options": { "style": "interface" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/repositories/checkSheetDispatch/index.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": {
+              "level": "info",
+              "options": {
+                "conventions": [
+                  {
+                    "selector": { "kind": "objectLiteralProperty" },
+                    "formats": ["camelCase", "snake_case"]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/views/checkSheet/runs/**/page.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": {
+              "level": "info",
+              "options": {
+                "conventions": [
+                  {
+                    "selector": { "kind": "objectLiteralProperty" },
+                    "formats": ["camelCase", "CONSTANT_CASE"]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": "off",
+            "noSolidDestructuredProps": "off",
+            "useJsxKeyInIterable": "off"
+          },
+          "performance": {
+            "useSolidForComponent": "off"
+          },
+          "style": {
+            "noJsxLiterals": "off"
+          },
+          "suspicious": {
+            "noUnknownAttribute": {
+              "level": "warn",
+              "options": {
+                "ignore": [
+                  "class",
+                  "for",
+                  "maxlength",
+                  "hx-history",
+                  "hx-boost",
+                  "hx-target",
+                  "hx-swap"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/controllers/checkSheetDispatch/validation.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useQwikValidLexicalScope": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/app.ts",
+        "src/index.ts",
+        "src/session/index.ts",
+        "src/views/components/Script.tsx",
+        "vite.config.ts"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/index.ts", "vite.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
+      }
+    }
+  ],
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded"
+    }
+  },
+  "css": {
+    "linter": {
+      "enabled": true
+    },
+    "parser": {
+      "cssModules": true
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}

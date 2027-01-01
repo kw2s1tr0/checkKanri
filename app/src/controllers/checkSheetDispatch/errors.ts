@@ -5,6 +5,7 @@ import type { DispatchCreateForm } from './types'
 export class DispatchFormError extends CustomValidationError<DispatchCreateForm> {
   readonly checkSheetId: string
 
+  /** エラーを表示する配布フォームの入力値と対象シートを保持する。 */
   constructor(message: string, checkSheetId: string, form: DispatchCreateForm) {
     super(message, form)
     this.checkSheetId = checkSheetId

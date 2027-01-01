@@ -1,27 +1,19 @@
 import type { Sql, TransactionSql } from 'postgres'
 import { findRunAccess } from '@/repositories/checkSheetAccess'
 import type {
-  AnswerOptionRecord, AnswerQuestionRecord, AnswerRecord, AnswerRunRecord, AnswerSaveRecord, AnswerStageRecord,
+  AnswerOptionRecord,
+  AnswerQuestionRecord,
+  AnswerRecord,
+  AnswerRunRecord,
+  AnswerSaveRecord,
+  AnswerStageRecord,
 } from './types'
 
-interface AnswerRunTransaction {
-  isAssigned(stageId: string, userId: string): Promise<boolean>
-  findStages(): Promise<AnswerStageRecord[]>
-  findQuestions(questionId?: string): Promise<AnswerQuestionRecord[]>
-  findOptions(questionId?: string): Promise<AnswerOptionRecord[]>
-  findAnswers(stageId: string): Promise<AnswerRecord[]>
-  saveAnswer(record: AnswerSaveRecord): Promise<void>
-  completeStage(stageId: string, userId: string, completedAt: Date): Promise<void>
-  startStage(stageId: string, startedAt: Date): Promise<void>
-  completeRun(completedAt: Date): Promise<void>
-}
-
-export interface CheckSheetAnswerRepository {
-  /** 実行をロックし、同じ実行への保存と工程の完了を直列化する。 */
-  withLockedRun<T>(runId: string, action: (run: AnswerRunRecord, transaction: AnswerRunTransaction) => Promise<T>): Promise<T | null>
-}
-
-function createAnswerRunTransaction(tx: TransactionSql, run: AnswerRunRecord): AnswerRunTransaction {
+/** ロック済みの実行に範囲を限定したトランザクション操作を組み立てる。 */
+function createAnswerRunTransaction(
+  tx: TransactionSql,
+  run: AnswerRunRecord,
+): AnswerRunTransaction {
   return {
     async isAssigned(stageId: string, userId: string): Promise<boolean> {
       const [accessRecord] = await findRunAccess(tx, userId, { runId: run.id })
@@ -67,7 +59,13 @@ function createAnswerRunTransaction(tx: TransactionSql, run: AnswerRunRecord): A
       return [...answerRecords]
     },
 
-    async saveAnswer({ stageId, questionId, userId, selectedOptionId, text }: AnswerSaveRecord): Promise<void> {
+    async saveAnswer({
+      stageId,
+      questionId,
+      userId,
+      selectedOptionId,
+      text,
+    }: AnswerSaveRecord): Promise<void> {
       if (selectedOptionId === null && text === null) {
         await tx`DELETE FROM check_sheet_answers WHERE run_group_id = ${stageId} AND question_id = ${questionId}`
         return
@@ -108,10 +106,49 @@ function createAnswerRunTransaction(tx: TransactionSql, run: AnswerRunRecord): A
   }
 }
 
+export interface AnswerRunTransaction {
+  /** 実行内の指定工程を担当するユーザーか確認する。 */
+  isAssigned(stageId: string, userId: string): Promise<boolean>
+
+  /** 実行に属する工程を実施順で取得する。 */
+  findStages(): Promise<AnswerStageRecord[]>
+
+  /** 実行の配布に属する設問を取得する。IDを指定すると1問に絞る。 */
+  findQuestions(questionId?: string): Promise<AnswerQuestionRecord[]>
+
+  /** 実行の配布に属する選択肢を取得する。設問IDを指定するとその設問に絞る。 */
+  findOptions(questionId?: string): Promise<AnswerOptionRecord[]>
+
+  /** 指定工程に保存済みの回答を取得する。 */
+  findAnswers(stageId: string): Promise<AnswerRecord[]>
+
+  /** 回答を追加または更新し、空欄に戻された任意回答は削除する。 */
+  saveAnswer(record: AnswerSaveRecord): Promise<void>
+
+  /** 工程とその回答を完了し、完了者と時刻を記録する。 */
+  completeStage(stageId: string, userId: string, completedAt: Date): Promise<void>
+
+  /** 開始待ちだった工程を進行中にする。 */
+  startStage(stageId: string, startedAt: Date): Promise<void>
+
+  /** 実行全体を完了し、完了日時を記録する。 */
+  completeRun(completedAt: Date): Promise<void>
+}
+
+export interface CheckSheetAnswerRepository {
+  /** 実行をロックし、同じ実行への保存と工程の完了を直列化する。 */
+  withLockedRun<T>(
+    runId: string,
+    action: (run: AnswerRunRecord, transaction: AnswerRunTransaction) => Promise<T>,
+  ): Promise<T | null>
+}
+
+/** 実行をロックして回答・工程を更新するリポジトリを生成する。 */
 export function createCheckSheetAnswerRepository(db: Sql): CheckSheetAnswerRepository {
   return {
-    async withLockedRun<T>(
-      runId: string, action: (run: AnswerRunRecord, transaction: AnswerRunTransaction) => Promise<T>,
+    withLockedRun<T>(
+      runId: string,
+      action: (run: AnswerRunRecord, transaction: AnswerRunTransaction) => Promise<T>,
     ): Promise<T | null> {
       // 業務判定の読み取りから更新までが同じロックの範囲に入る。
       return db.begin(async (tx): Promise<T | null> => {

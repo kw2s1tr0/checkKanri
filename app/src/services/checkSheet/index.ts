@@ -3,12 +3,88 @@ import { canCreateCheckSheetWithName } from '@/domain/checkSheet/specification'
 import { CheckSheetRun as CheckSheetRunEntity } from '@/domain/checkSheetRun/entity'
 import { CheckSheetStage as CheckSheetStageEntity } from '@/domain/checkSheetStage/entity'
 import { User } from '@/domain/user/entity'
+import { httpStatus } from '@/http/status'
 import type { CheckSheetRepository, CheckSheetWriteRepository } from '@/repositories/checkSheet'
-import type { CheckSheetInsert, CheckSheetItem, CheckSheetListRow, CheckSheetOption, CheckSheetRun, CheckSheetRunListRow, CheckSheetStage, CheckSheetStageAnswer } from '@/repositories/checkSheet/types'
+import type {
+  CheckSheetInsert,
+  CheckSheetItem,
+  CheckSheetListRow,
+  CheckSheetOption,
+  CheckSheetRun,
+  CheckSheetRunListRow,
+  CheckSheetStage,
+  CheckSheetStageAnswer,
+} from '@/repositories/checkSheet/types'
 import type { UserRepository } from '@/repositories/user'
 import type { UserListRow, UserRow } from '@/repositories/user/types'
 import { CheckSheetCreateInputError } from './errors'
-import type { CheckSheetAdminCandidate, CheckSheetCreateInput, CheckSheetListItem, CheckSheetPageItem, CheckSheetRunListItem, CheckSheetRunListPage, CheckSheetRunPage } from './types'
+import type {
+  CheckSheetAdminCandidate,
+  CheckSheetCreateInput,
+  CheckSheetListItem,
+  CheckSheetPageItem,
+  CheckSheetRunListItem,
+  CheckSheetRunListPage,
+  CheckSheetRunPage,
+} from './types'
+
+/** 各設問に選択肢と全工程の回答欄を用意し、保存済みの回答を初期値にする。 */
+function toPageItems(
+  itemRecords: CheckSheetItem[],
+  optionRecords: CheckSheetOption[],
+  stageRecords: CheckSheetStage[],
+  answerRecords: CheckSheetStageAnswer[],
+): CheckSheetPageItem[] {
+  const answersByStage: Map<string, CheckSheetStageAnswer[]> = Map.groupBy(
+    answerRecords,
+    (record) => record.stageId,
+  )
+  const optionsByQuestion: Map<string, CheckSheetOption[]> = Map.groupBy(
+    optionRecords,
+    (record) => record.questionId,
+  )
+
+  const pageItems: CheckSheetPageItem[] = itemRecords.map(
+    ({ id, label, type, answerType, required }) => {
+      const pageOptions: CheckSheetPageItem['options'] = (optionsByQuestion.get(id) ?? []).map(
+        ({ id: optionId, label: optionLabel, commentMode }) => {
+          const pageOption: CheckSheetPageItem['options'][number] = {
+            id: optionId,
+            label: optionLabel,
+            commentMode,
+          }
+          return pageOption
+        },
+      )
+      const itemStages: CheckSheetPageItem['stages'] =
+        type === 'QUESTION'
+          ? stageRecords.map(({ id: stageId, name }) => {
+              const answerRecord: CheckSheetStageAnswer | undefined = answersByStage
+                .get(stageId)
+                ?.find((record) => record.questionId === id)
+              const stage: CheckSheetPageItem['stages'][number] = {
+                id: stageId,
+                name,
+                selectedOptionId: answerRecord?.selectedOptionId ?? null,
+                text: answerRecord?.text ?? null,
+              }
+              return stage
+            })
+          : []
+      const pageItem: CheckSheetPageItem = {
+        id,
+        label,
+        type,
+        answerType,
+        required,
+        options: pageOptions,
+        stages: itemStages,
+      }
+      return pageItem
+    },
+  )
+  return pageItems
+}
 
 export interface CheckSheetService {
   /** チェックシート本体の一覧を作成日時の新しい順で返す。 */
@@ -32,6 +108,7 @@ export interface CheckSheetService {
   getRunPage(runId: string, nodeId?: string): Promise<CheckSheetRunPage | null>
 }
 
+/** チェックシートの作成と、一覧・実行画面のデータ取得を組み立てる。 */
 export function createCheckSheetService(
   repository: CheckSheetRepository,
   writeRepository: CheckSheetWriteRepository,
@@ -49,24 +126,37 @@ export function createCheckSheetService(
 
     async getSheetAdminCandidates(): Promise<CheckSheetAdminCandidate[]> {
       const userRecords: UserListRow[] = await userRepository.findActiveUsers()
-      const candidates: CheckSheetAdminCandidate[] = userRecords.map(({ id, name, employeeCode }) => {
-        const candidate: CheckSheetAdminCandidate = { id, name, employeeCode }
-        return candidate
-      })
+      const candidates: CheckSheetAdminCandidate[] = userRecords.map(
+        ({ id, name, employeeCode }) => {
+          const candidate: CheckSheetAdminCandidate = { id, name, employeeCode }
+          return candidate
+        },
+      )
       return candidates
     },
 
-    async createSheet({ name, description, adminUserId }: CheckSheetCreateInput, creatorId: string): Promise<void> {
+    async createSheet(
+      { name, description, adminUserId }: CheckSheetCreateInput,
+      creatorId: string,
+    ): Promise<void> {
+      // 同名のシートがあればフォームにエラーを返す。
       const canCreate: boolean = await canCreateCheckSheetWithName(name, repository)
       if (!canCreate) {
-        throw new CheckSheetCreateInputError('同じ名前のチェックシートが既にあります。', 409)
+        throw new CheckSheetCreateInputError(
+          // biome-ignore lint/security/noSecrets: 利用者に表示する日本語の文言。
+          '同じ名前のチェックシートが既にあります。',
+          httpStatus.conflict,
+        )
       }
 
+      // 初期管理者には登録済みのユーザーを指定する。
       const adminUserRecord: UserRow | null = await userRepository.findById(adminUserId)
       if (adminUserRecord === null) {
+        // biome-ignore lint/security/noSecrets: 利用者に表示する日本語の文言。
         throw new CheckSheetCreateInputError('選択したユーザーは管理者に設定できません。')
       }
 
+      // チェックシートと初期管理者の割り当てをまとめて登録する。
       const adminUser: User = new User(adminUserRecord)
       const sheet: CheckSheet = new CheckSheet(name, description || null, adminUser)
       const sheetRecord: CheckSheetInsert = {
@@ -77,6 +167,7 @@ export function createCheckSheetService(
       }
       const saved: boolean = await writeRepository.createSheet(sheetRecord)
       if (!saved) {
+        // biome-ignore lint/security/noSecrets: 利用者に表示する日本語の文言。
         throw new Error('チェックシートを保存できませんでした。')
       }
     },
@@ -88,10 +179,12 @@ export function createCheckSheetService(
       }
 
       const runRecords: CheckSheetRunListRow[] = await repository.findRuns(checkSheetId)
-      const runs: CheckSheetRunListItem[] = runRecords.map(({ id, dispatchName, targetName, status }) => {
-        const run: CheckSheetRunListItem = { id, dispatchName, targetName, status }
-        return run
-      })
+      const runs: CheckSheetRunListItem[] = runRecords.map(
+        ({ id, dispatchName, targetName, status }) => {
+          const run: CheckSheetRunListItem = { id, dispatchName, targetName, status }
+          return run
+        },
+      )
       const page: CheckSheetRunListPage = { sheetName, runs }
       return page
     },
@@ -110,17 +203,26 @@ export function createCheckSheetService(
       }
 
       // この階層の設問に対する保存済み回答を取得する。
-      const questionIds: string[] = itemRecords.filter((record) => record.type === 'QUESTION').map((record) => record.id)
+      const questionIds: string[] = itemRecords
+        .filter((record) => record.type === 'QUESTION')
+        .map((record) => record.id)
       const hasQuestions: boolean = questionIds.length > 0
-      const answerRecords: CheckSheetStageAnswer[] = hasQuestions ? await repository.findStageAnswers(runId, questionIds) : []
-      const answersByStage: Map<string, CheckSheetStageAnswer[]> = Map.groupBy(answerRecords, (record) => record.stageId)
+      const answerRecords: CheckSheetStageAnswer[] = hasQuestions
+        ? await repository.findStageAnswers(runId, questionIds)
+        : []
 
       // セレクトの選択肢を作り、ひとまず先頭の工程を初期表示に使う。
       const stageRecords: CheckSheetStage[] = hasQuestions ? await repository.findStages(runId) : []
-      const pageStages: { id: string; name: string }[] = stageRecords.map(({ id, name }) => ({ id, name }))
+      const pageStages: { id: string; name: string }[] = stageRecords.map(({ id, name }) => ({
+        id,
+        name,
+      }))
       const initialStageId: string | null = pageStages[0]?.id ?? null
 
-      const stageEntities: CheckSheetStageEntity[] = stageRecords.map(({ id, status }) => new CheckSheetStageEntity(id, status))
+      // 実行の状態と期限から、編集できる工程を判定する。
+      const stageEntities: CheckSheetStageEntity[] = stageRecords.map(
+        ({ id, status }) => new CheckSheetStageEntity(id, status),
+      )
       const runEntity: CheckSheetRunEntity = new CheckSheetRunEntity(runId, {
         status: runRecord.status,
         dueAt: runRecord.dueAt,
@@ -129,31 +231,17 @@ export function createCheckSheetService(
       const now: Date = new Date()
       const editableStageIds: string[] = runEntity.getEditableStageIds(now)
 
-      // 選択肢を取得し、設問ごとにまとめる。
-      const optionRecords: CheckSheetOption[] = hasQuestions ? await repository.findOptions(runEntity.id, questionIds) : []
-      const optionsByQuestion: Map<string, CheckSheetOption[]> = Map.groupBy(optionRecords, (record) => record.questionId)
+      // この階層の選択肢を取得し、設問と保存済み回答を画面用にまとめる。
+      const optionRecords: CheckSheetOption[] = hasQuestions
+        ? await repository.findOptions(runEntity.id, questionIds)
+        : []
 
-      // 各設問に選択肢と全工程の回答欄を用意し、保存済みの回答を初期値にする。
-      const pageItems: CheckSheetPageItem[] = itemRecords.map(({ id, label, type, answerType, required }) => {
-        const pageOptions: CheckSheetPageItem['options'] = (optionsByQuestion.get(id) ?? []).map(
-          ({ id, label, commentMode }) => {
-            const pageOption: CheckSheetPageItem['options'][number] = { id, label, commentMode }
-            return pageOption
-          },
-        )
-        const itemStages: CheckSheetPageItem['stages'] = type === 'QUESTION' ? stageRecords.map(({ id: stageId, name }) => {
-          const answerRecord: CheckSheetStageAnswer | undefined = answersByStage.get(stageId)?.find((record) => record.questionId === id)
-          const stage: CheckSheetPageItem['stages'][number] = {
-            id: stageId,
-            name,
-            selectedOptionId: answerRecord?.selectedOptionId ?? null,
-            text: answerRecord?.text ?? null,
-          }
-          return stage
-        }) : []
-        const pageItem: CheckSheetPageItem = { id, label, type, answerType, required, options: pageOptions, stages: itemStages }
-        return pageItem
-      })
+      const pageItems: CheckSheetPageItem[] = toPageItems(
+        itemRecords,
+        optionRecords,
+        stageRecords,
+        answerRecords,
+      )
 
       // シート情報と上の階層へのリンクに使う ID を合わせて画面に渡す。
       const page: CheckSheetRunPage = {

@@ -1,5 +1,6 @@
-import { Hono, type Context } from 'hono'
+import { type Context, Hono } from 'hono'
 import { handleError } from '@/handlers/errors'
+import { httpStatus } from '@/http/status'
 import type { LoginService } from '@/services/login'
 import type { SessionStore } from '@/session'
 import { clearSessionCookie, getSessionToken, setSessionCookie } from '@/session/cookie'
@@ -10,9 +11,15 @@ import { DemoLoginFormError } from './errors'
 import type { DemoLoginForm } from './types'
 import { validateDemoLoginForm } from './validation'
 
-export function loginController(service: LoginService, sessions: SessionStore, secureCookies: boolean): Hono {
+/** デモログインとログアウトのルートを登録する。 */
+export function loginController(
+  service: LoginService,
+  sessions: SessionStore,
+  secureCookies: boolean,
+): Hono {
   const app: Hono = new Hono()
 
+  /** 選べるデモユーザーと、ログインに失敗した理由を表示する。 */
   async function renderLogin(c: Context, error?: string): Promise<Response> {
     c.header('Cache-Control', 'no-store')
     const props: LoginViewProps = { demoUsers: await service.getDemoUsers(), error }
@@ -21,7 +28,7 @@ export function loginController(service: LoginService, sessions: SessionStore, s
 
   app.onError((error, c): Response | Promise<Response> => {
     if (error instanceof DemoLoginFormError) {
-      c.status(400)
+      c.status(httpStatus.badRequest)
       return renderLogin(c, error.message)
     }
     return handleError(error, c)
@@ -33,14 +40,17 @@ export function loginController(service: LoginService, sessions: SessionStore, s
     const body: Record<string, unknown> = await c.req.parseBody({ all: true })
     const form: DemoLoginForm = validateDemoLoginForm(body)
     const user: SessionUser = await service.getLoginUser(form.userId)
+
+    // ログインし直した場合も、以前のセッションを使い続けないようにする。
     const session: Session = sessions.create(user)
     const previous: string | undefined = getSessionToken(c)
     if (previous) {
       sessions.revoke(previous)
     }
+
     c.header('Cache-Control', 'no-store')
     setSessionCookie(c, session, secureCookies)
-    return c.redirect('/checkSheet/list', 303)
+    return c.redirect('/checkSheet/list', httpStatus.seeOther)
   })
 
   app.post('/logout', (c): Response => {
@@ -48,9 +58,10 @@ export function loginController(service: LoginService, sessions: SessionStore, s
     if (token) {
       sessions.revoke(token)
     }
+
     c.header('Cache-Control', 'no-store')
     clearSessionCookie(c, secureCookies)
-    return c.redirect('/dev/login', 303)
+    return c.redirect('/dev/login', httpStatus.seeOther)
   })
 
   return app
