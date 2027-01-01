@@ -1,5 +1,5 @@
 import { HTTPException } from 'hono/http-exception'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import type { UserRepository } from '@/repositories/user'
 import type { SessionUser } from '@/session/types'
 import type { DemoLoginUser } from './types'
@@ -29,7 +29,7 @@ export function createLoginService(userRepository: UserRepository): LoginService
     async getLoginUser(userId: string): Promise<SessionUser> {
       const userRecord = await userRepository.findActiveById(userId)
       if (userRecord === null) {
-        throw new HTTPException(httpStatus.notFound)
+        throw new HTTPException(HttpStatus.NotFound)
       }
       return userRecord
     },

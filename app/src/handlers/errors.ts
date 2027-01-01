@@ -1,13 +1,13 @@
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 
 /** エラー時は、部分描画のリクエストでもページ全体を移動させる。 */
 function redirectToErrorPage(c: Context, path: string): Response {
   if (c.var.isHtmxPartialRequest) {
-    return c.body(null, httpStatus.noContent, { 'HX-Redirect': path, 'Cache-Control': 'no-store' })
+    return c.body(null, HttpStatus.NoContent, { 'HX-Redirect': path, 'Cache-Control': 'no-store' })
   }
-  return c.redirect(path, httpStatus.seeOther)
+  return c.redirect(path, HttpStatus.SeeOther)
 }
 
 /** 該当するページがないリクエストを404画面に誘導する。 */
@@ -24,7 +24,7 @@ export function handleError(exception: Error, c: Context): Response {
   // biome-ignore lint/suspicious/noConsole: 予期しない例外はサーバーのログに記録する。
   console.error('HTTP request failed', {
     url: c.req.url,
-    status: httpStatus.internalServerError,
+    status: HttpStatus.InternalServerError,
     exception,
   })
   return redirectToErrorPage(c, '/errors/500')

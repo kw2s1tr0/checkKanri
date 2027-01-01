@@ -1,11 +1,9 @@
 import { type Context, Hono } from 'hono'
 import type { AuthenticatedEnv } from '@/context/types'
-import type { CheckSheetAccess } from '@/domain/checkSheetAccess/entity'
 import { handleError } from '@/handlers/errors'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import type { CheckSheetService } from '@/services/checkSheet'
 import type { CheckSheetRunPage } from '@/services/checkSheet/types'
-import type { CheckSheetAccessService } from '@/services/checkSheetAccess'
 import type { CheckSheetAnswerService } from '@/services/checkSheetAnswer'
 import { AnswerInputError } from '@/services/checkSheetAnswer/errors'
 import type { SaveAnswerInput, SaveAnswerResult } from '@/services/checkSheetAnswer/types'
@@ -28,7 +26,6 @@ function questionPath(runId: string, parentId: string | null): string {
 export function checkSheetAnswerController(
   answerService: CheckSheetAnswerService,
   checkSheetService: CheckSheetService,
-  accessService: CheckSheetAccessService,
 ): Hono<AuthenticatedEnv> {
   const app: Hono<AuthenticatedEnv> = new Hono()
 
@@ -38,14 +35,12 @@ export function checkSheetAnswerController(
     error: AnswerInputError,
   ): Promise<Response> {
     const { runId, stageId, questionId } = error.location
-    const authorization: CheckSheetAccess = await accessService.getAccess(c.var.currentUser, {
-      runId,
-    })
-    if (!authorization.canViewRun(runId)) {
-      return c.notFound()
-    }
     const parentId: string | undefined = error.location.parentId ?? undefined
-    const page: CheckSheetRunPage | null = await checkSheetService.getRunPage(runId, parentId)
+    const page: CheckSheetRunPage | null = await checkSheetService.getRunPage(
+      c.var.currentUser,
+      runId,
+      parentId,
+    )
     if (!page?.items.some(({ id, type }) => id === questionId && type === 'QUESTION')) {
       return c.notFound()
     }
@@ -56,10 +51,9 @@ export function checkSheetAnswerController(
       runId,
       parentId,
       initialStageId: stageId,
-      editableStageIds: authorization.editableStages(runId, page.editableStageIds),
       answerError: { questionId, stageId, message: error.message, form: error.form },
     }
-    c.status(httpStatus.badRequest)
+    c.status(HttpStatus.BadRequest)
     return c.render(CheckSheetRunView(viewProps), { title: page.sheetName })
   }
 
@@ -91,7 +85,7 @@ export function checkSheetAnswerController(
       const result: SaveAnswerResult = await answerService.save(input, c.var.currentUser.id)
       return c.redirect(
         `${questionPath(runId, result.parentId)}?stageId=${form.stageId}#question-${questionId}`,
-        httpStatus.seeOther,
+        HttpStatus.SeeOther,
       )
     },
   )
@@ -103,7 +97,7 @@ export function checkSheetAnswerController(
     async (c): Promise<Response> => {
       const { runId, stageId } = c.req.valid('param')
       await answerService.complete(runId, stageId, c.var.currentUser.id)
-      return c.redirect(questionPath(runId, null), httpStatus.seeOther)
+      return c.redirect(questionPath(runId, null), HttpStatus.SeeOther)
     },
   )
 

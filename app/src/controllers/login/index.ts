@@ -2,7 +2,7 @@ import { type Context, Hono } from 'hono'
 import { clearSessionCookie, getSessionCookie, setSessionCookie } from '@/cookie'
 import type { SessionCookie } from '@/cookie/types'
 import { handleError } from '@/handlers/errors'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import type { LoginService } from '@/services/login'
 import type { SessionStore } from '@/session'
 import type { Session, SessionUser } from '@/session/types'
@@ -30,7 +30,7 @@ export function loginController(
   // デモユーザーの選択に不備があれば、理由をログイン画面に表示する。
   app.onError((error, c): Response | Promise<Response> => {
     if (error instanceof DemoLoginFormError) {
-      c.status(httpStatus.badRequest)
+      c.status(HttpStatus.BadRequest)
       return renderLogin(c, error.message)
     }
     return handleError(error, c)
@@ -54,7 +54,7 @@ export function loginController(
 
     c.header('Cache-Control', 'no-store')
     setSessionCookie(c, session, secureCookies)
-    return c.redirect('/checkSheet/list', httpStatus.seeOther)
+    return c.redirect('/checkSheet/list', HttpStatus.SeeOther)
   })
 
   // セッションとCookieを削除し、デモログイン画面へ戻る。
@@ -66,7 +66,7 @@ export function loginController(
 
     c.header('Cache-Control', 'no-store')
     clearSessionCookie(c, secureCookies)
-    return c.redirect('/dev/login', httpStatus.seeOther)
+    return c.redirect('/dev/login', HttpStatus.SeeOther)
   })
 
   return app

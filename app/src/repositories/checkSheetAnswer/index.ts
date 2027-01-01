@@ -33,7 +33,7 @@ function createAnswerRunTransaction(
 
     async findQuestions(questionId?: string): Promise<AnswerQuestionRecord[]> {
       const questionRecords = await tx<AnswerQuestionRecord[]>`
-        SELECT id, parent_id AS "parentId", question AS label, answer_type AS "answerType", required
+        SELECT id, parent_id AS "parentId", question AS label, answer_type AS "answerType"
         FROM check_sheet_questions
         WHERE dispatch_id = ${run.dispatchId} AND node_type = 'QUESTION'
           ${questionId === undefined ? tx`` : tx`AND id = ${questionId}`}
@@ -66,11 +66,6 @@ function createAnswerRunTransaction(
       selectedOptionId,
       text,
     }: AnswerSaveRecord): Promise<void> {
-      if (selectedOptionId === null && text === null) {
-        await tx`DELETE FROM check_sheet_answers WHERE run_group_id = ${stageId} AND question_id = ${questionId}`
-        return
-      }
-
       await tx`
         INSERT INTO check_sheet_answers (dispatch_id, run_group_id, question_id, selected_option_id, answered_by, answer)
         VALUES (${run.dispatchId}, ${stageId}, ${questionId}, ${selectedOptionId}, ${userId}, ${text})
@@ -122,7 +117,7 @@ export interface AnswerRunTransaction {
   /** 指定工程に保存済みの回答を取得する。 */
   findAnswers(stageId: string): Promise<AnswerRecord[]>
 
-  /** 回答を追加または更新し、空欄に戻された任意回答は削除する。 */
+  /** 検証済みの回答を追加または更新する。 */
   saveAnswer(record: AnswerSaveRecord): Promise<void>
 
   /** 工程とその回答を完了し、完了者と時刻を記録する。 */
@@ -153,7 +148,8 @@ export function createCheckSheetAnswerRepository(db: Sql): CheckSheetAnswerRepos
       // 業務判定の読み取りから更新までが同じロックの範囲に入る。
       return db.begin(async (tx): Promise<T | null> => {
         const [runRecord] = await tx<[AnswerRunRecord?]>`
-          SELECT run.id, run.status, run.dispatch_id AS "dispatchId", dispatch.due_at AS "dueAt"
+          SELECT run.id, run.status, run.dispatch_id AS "dispatchId",
+                 dispatch.starts_at AS "startsAt", dispatch.due_at AS "dueAt"
           FROM check_sheet_runs AS run
           JOIN check_sheet_dispatches AS dispatch ON dispatch.id = run.dispatch_id
           WHERE run.id = ${runId}

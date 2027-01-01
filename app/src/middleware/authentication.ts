@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from 'hono'
 import type { AuthenticatedEnv } from '@/context/types'
 import { getSessionCookie } from '@/cookie'
 import type { SessionCookie } from '@/cookie/types'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import type { SessionStore } from '@/session'
 import type { SessionData } from '@/session/types'
 
@@ -29,10 +29,10 @@ export const authenticationMiddleware: MiddlewareHandler<AuthenticatedEnv> = asy
 
   // HTMXでもログイン画面をページ全体に表示する。
   if (c.var.isHtmxPartialRequest) {
-    return c.body(null, httpStatus.noContent, {
+    return c.body(null, HttpStatus.NoContent, {
       'HX-Redirect': '/dev/login',
       'Cache-Control': 'no-store',
     })
   }
-  return c.redirect('/dev/login', httpStatus.seeOther)
+  return c.redirect('/dev/login', HttpStatus.SeeOther)
 }

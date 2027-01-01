@@ -108,19 +108,22 @@ CREATE TABLE check_sheet_admins (
 CREATE INDEX check_sheet_admins_user_idx
     ON check_sheet_admins (user_id);
 
--- 配布ごとに設問・担当グループを定め、配下の実行に共通の締切を持つ。
+-- 配布ごとに設問・担当グループを定め、配下の実行に共通の開始日時と締切を持つ。
 -- たとえば全店舗への配布は1件、実行は店舗ごとに1件作成する。締切未設定の場合、due_at は NULL。
 CREATE TABLE check_sheet_dispatches (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     check_sheet_id uuid NOT NULL,
     name varchar(255) NOT NULL,
+    starts_at timestamptz NOT NULL DEFAULT now(),
     due_at timestamptz,
     created_by uuid NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT check_sheet_dispatches_sheet_fk
         FOREIGN KEY (check_sheet_id) REFERENCES check_sheets (id),
     CONSTRAINT check_sheet_dispatches_creator_fk
-        FOREIGN KEY (created_by) REFERENCES users (id)
+        FOREIGN KEY (created_by) REFERENCES users (id),
+    CONSTRAINT check_sheet_dispatches_period_check
+        CHECK (due_at IS NULL OR due_at > starts_at)
 );
 
 -- 配布ごとの担当グループと条件
@@ -226,7 +229,7 @@ CREATE TABLE check_sheet_group_condition_references (
 
 -- 設問・実行・回答
 
--- チェックシートを構成するセクションと質問を、表示順や必須設定とともに保存する。
+-- チェックシートを構成するセクションと質問を表示順とともに保存する。質問への回答は必須とする。
 -- セクションの下にはセクションや質問を配置できる。間接的な循環参照はアプリケーションで防ぐ。
 -- 親を指定する場合は、同じ配布内のセクションに限る。
 CREATE TABLE check_sheet_questions (
@@ -239,7 +242,6 @@ CREATE TABLE check_sheet_questions (
     question text NOT NULL,
     description text,
     display_order integer NOT NULL,
-    required boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT check_sheet_questions_dispatch_fk
@@ -258,8 +260,6 @@ CREATE TABLE check_sheet_questions (
         (node_type = 'SECTION' AND answer_type IS NULL)
         OR (node_type = 'QUESTION' AND answer_type IS NOT NULL AND answer_type IN ('TEXT', 'SINGLE_CHOICE'))
     ),
-    CONSTRAINT check_sheet_questions_section_required_check
-        CHECK (node_type = 'QUESTION' OR NOT required),
     CONSTRAINT check_sheet_questions_parent_check
         CHECK (parent_id IS NULL OR parent_id <> id),
     CONSTRAINT check_sheet_questions_display_order_check
@@ -377,7 +377,7 @@ CREATE INDEX check_sheet_run_groups_completed_by_idx
 -- 同じ実行グループ内で、各質問への回答は1件までとする。
 -- 生成列 question_node_type により、回答先を同じ配布内の質問に限定する。
 -- answer には自由記述の回答、または選択肢の補足を保存する。
--- 選択の必須条件と補足欄の条件は、回答の保存・完了時にアプリケーションが検証する。
+-- 全設問への回答と補足欄の条件は、工程の完了時にもアプリケーションが検証する。
 CREATE TABLE check_sheet_answers (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     dispatch_id uuid NOT NULL,
@@ -410,6 +410,8 @@ CREATE TABLE check_sheet_answers (
         REFERENCES users (id),
     CONSTRAINT check_sheet_answers_run_group_question_key
         UNIQUE (dispatch_id, run_group_id, question_id),
+    CONSTRAINT check_sheet_answers_content_check
+        CHECK (selected_option_id IS NOT NULL OR (answer IS NOT NULL AND btrim(answer) <> '')),
     CONSTRAINT check_sheet_answers_status_check CHECK (
         (status = 'DRAFT' AND completed_at IS NULL AND completed_by IS NULL)
         OR (status = 'COMPLETED' AND completed_at IS NOT NULL AND completed_by IS NOT NULL)

@@ -5,6 +5,7 @@ import type { CheckSheetRunListViewProps } from './types'
 
 const statusLabels: Record<CheckSheetRunListViewProps['runs'][number]['status'], string> = {
   DRAFT: '下書き',
+  SCHEDULED: '開始前',
   IN_PROGRESS: '進行中',
   COMPLETED: '完了',
 }

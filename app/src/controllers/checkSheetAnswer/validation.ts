@@ -1,7 +1,7 @@
 import { HTTPException } from 'hono/http-exception'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import { answerTextMaxLength } from '@/validation/checkSheetLimits'
 import { AnswerFormError } from './errors'
 import type { SaveAnswerForm } from './types'
@@ -25,7 +25,7 @@ const saveAnswerContent = z.object({
 export const validateSaveAnswerParams = validator('param', (value) => {
   const params = saveAnswerParams.safeParse(value)
   if (!params.success) {
-    throw new HTTPException(httpStatus.badRequest)
+    throw new HTTPException(HttpStatus.BadRequest)
   }
   return params.data
 })
@@ -34,7 +34,7 @@ export const validateSaveAnswerParams = validator('param', (value) => {
 export const validateCompleteStageParams = validator('param', (value) => {
   const params = completeStageParams.safeParse(value)
   if (!params.success) {
-    throw new HTTPException(httpStatus.badRequest)
+    throw new HTTPException(HttpStatus.BadRequest)
   }
   return params.data
 })
@@ -46,13 +46,13 @@ export function readSaveAnswerForm(
 ): SaveAnswerForm {
   const ids = saveAnswerFormIds.safeParse(body)
   if (!ids.success) {
-    throw new HTTPException(httpStatus.badRequest)
+    throw new HTTPException(HttpStatus.BadRequest)
   }
   const { stageId, parentId } = ids.data
   const answer: unknown = body[`answer-${questionId}-${stageId}`] ?? ''
   const comment: unknown = body[`comment-${questionId}-${stageId}`] ?? ''
   if (typeof answer !== 'string' || typeof comment !== 'string') {
-    throw new HTTPException(httpStatus.badRequest)
+    throw new HTTPException(HttpStatus.BadRequest)
   }
   return { stageId, parentId: parentId || null, answer, comment }
 }

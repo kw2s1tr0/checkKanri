@@ -6,6 +6,6 @@ export type CheckSheetRunListViewProps = {
     id: string
     dispatchName: string
     targetName: string | null
-    status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
+    status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED'
   }[]
 }

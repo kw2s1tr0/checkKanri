@@ -4,6 +4,11 @@ export type CheckSheetListItem = {
   description: string | null
 }
 
+export type CheckSheetListPage = {
+  sheets: CheckSheetListItem[]
+  canCreate: boolean
+}
+
 export type CheckSheetAdminCandidate = {
   id: string
   name: string
@@ -21,7 +26,6 @@ export type CheckSheetPageItem = {
   label: string
   type: 'SECTION' | 'QUESTION'
   answerType: 'TEXT' | 'SINGLE_CHOICE' | null
-  required: boolean
   options: { id: string; label: string; commentMode: 'NONE' | 'OPTIONAL' | 'REQUIRED' }[]
   stages: { id: string; name: string; selectedOptionId: string | null; text: string | null }[]
 }
@@ -30,6 +34,8 @@ export type CheckSheetRunPage = {
   checkSheetId: string
   sheetName: string
   dispatchName: string
+  startsAt: Date
+  dueAt: Date | null
   upNodeId: string | null
   stages: { id: string; name: string }[]
   initialStageId: string | null
@@ -42,10 +48,11 @@ export type CheckSheetRunListItem = {
   id: string
   dispatchName: string
   targetName: string | null
-  status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
+  status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED'
 }
 
 export type CheckSheetRunListPage = {
   sheetName: string
   runs: CheckSheetRunListItem[]
+  canDispatch: boolean
 }

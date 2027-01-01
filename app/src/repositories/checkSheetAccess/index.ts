@@ -21,6 +21,27 @@ export async function findRunAccess(
       SELECT master_value_id FROM user_master_values WHERE user_id = ${userId}
     ),
 
+    -- 直接所属する組織から上位組織をたどり、組織宛ての配布を照合する。
+    organization_memberships(id) AS (
+      SELECT value.id
+      FROM memberships
+      JOIN master_values AS value ON value.id = memberships.master_value_id
+      JOIN master_definitions AS definition ON definition.id = value.master_definition_id
+      WHERE definition.code IN ('ORGANIZATION', 'DEPARTMENT', 'STORE')
+      UNION
+      SELECT value.parent_id
+      FROM organization_memberships AS membership
+      JOIN master_values AS value ON value.id = membership.id
+      WHERE value.parent_id IS NOT NULL
+    ),
+
+    -- 固定の担当組織は配下も照合し、役職などは直接割り当てられた値を照合する。
+    assignment_memberships(master_value_id) AS (
+      SELECT master_value_id FROM memberships
+      UNION
+      SELECT id FROM organization_memberships
+    ),
+
     -- 一覧と詳細で共通の判定を使えるよう、先に対象の実行を絞る。
     runs AS (
       SELECT run.id, run.target_user_id, run.target_org_value_id, dispatch.check_sheet_id
@@ -70,7 +91,8 @@ export async function findRunAccess(
               SELECT 1 FROM check_sheet_group_condition_values AS requirement
               WHERE requirement.condition_id = condition.id
                 AND NOT EXISTS (
-                  SELECT 1 FROM memberships WHERE master_value_id = requirement.master_value_id
+                  SELECT 1 FROM assignment_memberships
+                  WHERE master_value_id = requirement.master_value_id
                 )
             )
             AND NOT EXISTS (
@@ -79,7 +101,7 @@ export async function findRunAccess(
                 AND NOT CASE requirement.source_type
                   WHEN 'TARGET_USER' THEN COALESCE(runs.target_user_id = ${userId}, false)
                   WHEN 'TARGET_ORG' THEN EXISTS (
-                    SELECT 1 FROM memberships WHERE master_value_id = runs.target_org_value_id
+                    SELECT 1 FROM organization_memberships WHERE id = runs.target_org_value_id
                   )
                   WHEN 'TARGET_USER_MEMBERSHIP' THEN EXISTS (
                     SELECT 1
@@ -102,7 +124,7 @@ export async function findRunAccess(
     )
     SELECT runs.id AS "runId", runs.check_sheet_id AS "checkSheetId",
       (COALESCE(runs.target_user_id = ${userId}, false) OR EXISTS (
-        SELECT 1 FROM memberships WHERE master_value_id = runs.target_org_value_id
+        SELECT 1 FROM organization_memberships WHERE id = runs.target_org_value_id
       )) AS "isTarget",
       ARRAY(SELECT stage.id FROM assigned_stages AS stage WHERE stage.run_id = runs.id) AS "assignedStageIds"
     FROM runs

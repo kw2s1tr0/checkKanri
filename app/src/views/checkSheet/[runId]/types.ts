@@ -3,7 +3,6 @@ export type CheckSheetViewItem = {
   label: string
   type: 'SECTION' | 'QUESTION'
   answerType: 'TEXT' | 'SINGLE_CHOICE' | null
-  required: boolean
   options: { id: string; label: string; commentMode: 'NONE' | 'OPTIONAL' | 'REQUIRED' }[]
   stages: { id: string; name: string; selectedOptionId: string | null; text: string | null }[]
 }
@@ -14,6 +13,8 @@ export type CheckSheetRunViewProps = {
   checkSheetId: string
   sheetName: string
   dispatchName: string
+  startsAt: Date
+  dueAt: Date | null
   upNodeId: string | null
   stages: { id: string; name: string }[]
   initialStageId: string | null
@@ -32,6 +33,5 @@ export type AnswerOptionViewProps = {
   answerName: string
   commentName: string
   selected: boolean
-  required: boolean
   comment: string
 }

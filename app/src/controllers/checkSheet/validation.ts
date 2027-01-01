@@ -1,7 +1,7 @@
 import { HTTPException } from 'hono/http-exception'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import type { CheckSheetCreateInput } from '@/services/checkSheet/types'
 import { checkSheetNameMaxLength } from '@/validation/checkSheetLimits'
 import { CheckSheetCreateFormError } from './errors'
@@ -62,7 +62,7 @@ export const validateCheckSheetRunListParams = validator(
     const params: z.ZodSafeParseResult<CheckSheetRunListParams> =
       checkSheetRunListParams.safeParse(value)
     if (!params.success) {
-      throw new HTTPException(httpStatus.badRequest)
+      throw new HTTPException(HttpStatus.BadRequest)
     }
 
     return params.data
@@ -75,7 +75,7 @@ export const validateCheckSheetParams = validator(
   (value: Record<string, string>): CheckSheetParams => {
     const params: z.ZodSafeParseResult<CheckSheetParams> = checkSheetParams.safeParse(value)
     if (!params.success) {
-      throw new HTTPException(httpStatus.badRequest)
+      throw new HTTPException(HttpStatus.BadRequest)
     }
 
     return params.data
@@ -86,7 +86,7 @@ export const validateCheckSheetParams = validator(
 export const validateCheckSheetStageQuery = validator('query', (value) => {
   const query = checkSheetStageQuery.safeParse(value)
   if (!query.success) {
-    throw new HTTPException(httpStatus.badRequest)
+    throw new HTTPException(HttpStatus.BadRequest)
   }
   return query.data
 })

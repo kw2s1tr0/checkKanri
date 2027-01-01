@@ -2,7 +2,7 @@ import { HTTPException } from 'hono/http-exception'
 import { type AnswerContent, getAnswerError } from '@/domain/checkSheetAnswer/specification'
 import { CheckSheetRun } from '@/domain/checkSheetRun/entity'
 import { CheckSheetStage } from '@/domain/checkSheetStage/entity'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import type {
   AnswerRunTransaction,
   CheckSheetAnswerRepository,
@@ -26,20 +26,21 @@ async function requireEditableRun(
 ): Promise<{ run: CheckSheetRun; now: Date }> {
   const stageRecords: AnswerStageRecord[] = await repository.findStages()
   if (!stageRecords.some(({ id }) => id === stageId)) {
-    throw new HTTPException(httpStatus.notFound)
+    throw new HTTPException(HttpStatus.NotFound)
   }
   if (!(await repository.isAssigned(stageId, userId))) {
-    throw new HTTPException(httpStatus.forbidden)
+    throw new HTTPException(HttpStatus.Forbidden)
   }
 
   const run: CheckSheetRun = new CheckSheetRun(runRecord.id, {
     status: runRecord.status,
+    startsAt: runRecord.startsAt,
     dueAt: runRecord.dueAt,
     stages: stageRecords.map(({ id, status }) => new CheckSheetStage(id, status)),
   })
   const now: Date = new Date()
   if (!run.getEditableStageIds(now).includes(stageId)) {
-    throw new HTTPException(httpStatus.conflict)
+    throw new HTTPException(HttpStatus.Conflict)
   }
   return { run, now }
 }
@@ -67,7 +68,7 @@ export function createCheckSheetAnswerService(
           // 設問の回答形式に合わせて入力を読み取り、選択肢や補足の条件を確認する。
           const [questionRecord]: AnswerQuestionRecord[] = await tx.findQuestions(input.questionId)
           if (!questionRecord) {
-            throw new HTTPException(httpStatus.notFound)
+            throw new HTTPException(HttpStatus.NotFound)
           }
           const optionRecords: AnswerOptionRecord[] = await tx.findOptions(questionRecord.id)
           const answer: AnswerContent =
@@ -103,7 +104,7 @@ export function createCheckSheetAnswerService(
         },
       )
       if (result === null) {
-        throw new HTTPException(httpStatus.notFound)
+        throw new HTTPException(HttpStatus.NotFound)
       }
       return result
     },
@@ -158,7 +159,7 @@ export function createCheckSheetAnswerService(
         },
       )
       if (result === null) {
-        throw new HTTPException(httpStatus.notFound)
+        throw new HTTPException(HttpStatus.NotFound)
       }
     },
   }

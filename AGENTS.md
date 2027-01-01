@@ -21,6 +21,7 @@
 
 - Controller はルーティングと HTML 応答を担当し、パス・クエリ・フォームの入力検証は `validation.ts` に委譲する。URL の形式不正は `HTTPException(400)` で共通エラーページに渡す。フォームを再表示できる入力エラーは `src/errors/` の `CustomValidationError` を継承し、各 Controller の `errors.ts` に定義する。入力値とメッセージはフォーム専用エラーに持たせ、各 Controller の `onError` で描画する。Service が投げた業務上の入力エラーも、対象フォームの `onError` で処理してよい。ログイン済みユーザーは共通ミドルウェアで Context に入れ、`app.ts` で公開ルートのあとに `authenticationMiddleware` を登録する。操作ごとの権限は対象のルートや業務処理で判定する。
 - Service は取得、判定、保存の順序を組み立て、処理に成功したときは Service の型でデータを返す。フォームで対応できる業務エラーは Service からカスタムエラーを投げ、対象 Controller の `onError` で応答する。権限不足など共通エラーページに任せる失敗は、Service から `HTTPException` を投げてよい。保存失敗や予期しない DB 例外は既存の500処理に渡す。
+- チェックシートの一覧・詳細と配布の Service は、操作の判定に必要な情報を Repository から直接取得する。閲覧・配布・編集の権限ルールは `CheckSheetAccess` に置く。
 - Repository は postgres.js を使ったデータ取得と保存を担当する。確認用の検索と保存は別メソッドにし、チェックシートの読み取り用と保存用のインターフェースは同じ `index.ts` に置く。依存は `app.ts` で組み立てて渡す。ユーザーIDの検索と有効ユーザーの一覧は `UserRepository` に置き、管理者候補への変換はチェックシートの Service で行う。
 - 業務ルールはドメイン層に置く。実行の編集可否など、エンティティ自身の状態で決まる判定はエンティティが行う。現在時刻などの判定材料は Service から渡す。コンストラクタは成立条件を守り、不正な引数を受けた場合は `DomainError` を投げる。たとえば `User` には取得したレコードを渡し、`CheckSheet` には生成済みの `User` を渡す。
 - チェックシート名の重複は保存前に Specification で判定する。Repository が同名の存在を調べ、重複していれば Service が `CheckSheetCreateInputError` を投げる。DB の一意制約でも同時登録による重複を防ぎ、制約違反の例外は保存用 Repository からそのまま伝える。

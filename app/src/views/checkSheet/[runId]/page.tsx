@@ -5,13 +5,18 @@ import { Script } from '@/views/components/Script'
 import styles from './page.module.css'
 import type { AnswerOptionViewProps, CheckSheetRunViewProps, CheckSheetViewItem } from './types'
 
+const dispatchDateTime = new Intl.DateTimeFormat('ja-JP', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Asia/Tokyo',
+})
+
 /** 単一選択の選択肢を表示し、選択中の補足欄だけを入力できるようにする。 */
 function AnswerOptionView({
   option,
   answerName,
   commentName,
   selected,
-  required,
   comment,
 }: AnswerOptionViewProps): JSX.Element {
   return (
@@ -22,7 +27,7 @@ function AnswerOptionView({
           name={answerName}
           value={option.id}
           checked={selected}
-          required={required}
+          required={true}
         />
         {option.label}
       </label>
@@ -48,7 +53,7 @@ function AnswerOptionView({
 
 /** シート情報と、現在の階層のチェック項目・回答欄を表示する。 */
 export function CheckSheetRunView(props: CheckSheetRunViewProps): JSX.Element {
-  const { checkSheetId, sheetName, dispatchName } = props
+  const { checkSheetId, sheetName, dispatchName, startsAt, dueAt } = props
   return (
     <main class={styles.checkSheet} hx-history="false">
       <p>
@@ -59,6 +64,18 @@ export function CheckSheetRunView(props: CheckSheetRunViewProps): JSX.Element {
       <dl class={styles.details}>
         <dt>配布名</dt>
         <dd>{dispatchName}</dd>
+        <dt>開始日時（日本時間）</dt>
+        <dd>
+          <time dateTime={startsAt.toISOString()}>{dispatchDateTime.format(startsAt)}</time>
+        </dd>
+        <dt>締切（日本時間）</dt>
+        <dd>
+          {dueAt ? (
+            <time dateTime={dueAt.toISOString()}>{dispatchDateTime.format(dueAt)}</time>
+          ) : (
+            '設定なし'
+          )}
+        </dd>
       </dl>
       <CheckSheetContentView {...props} />
       {/* 差し替え後の設問でも工程切り替えと補足欄の表示を有効にする。 */}
@@ -201,7 +218,6 @@ export function CheckSheetContentView({
                                 answerName={answerName}
                                 commentName={commentName}
                                 selected={(draft?.answer ?? stage.selectedOptionId) === option.id}
-                                required={question.required}
                                 comment={draft?.comment ?? stage.text ?? ''}
                               />
                             ))}
@@ -210,7 +226,7 @@ export function CheckSheetContentView({
                           <textarea
                             name={answerName}
                             rows={3}
-                            required={question.required}
+                            required={true}
                             maxlength={answerTextMaxLength}
                             aria-label={`${question.label} ${stage.name}の回答`}
                           >

@@ -1,20 +1,26 @@
-export type DispatchQuestionForm = {
+export type DispatchNodeForm = {
+  key: string
+  parentKey: string
+  type: string
   label: string
-  section: string
   answerType: string
-  required: string
   choices: string
   optionalChoices: string
   requiredChoices: string
 }
 
-export type DispatchStageForm = { name: string; memberIds: string[]; roleId: string }
+export type DispatchStageForm = {
+  name: string
+  type: string
+  userIds: string[]
+  organizationIds: string[]
+  roleId: string
+}
 
 export type DispatchCreateForm = {
   name: string
+  startsAt: string
   dueAt: string
-  userIds: string[]
-  organizationIds: string[]
-  questions: DispatchQuestionForm[]
+  nodes: DispatchNodeForm[]
   stages: DispatchStageForm[]
 }

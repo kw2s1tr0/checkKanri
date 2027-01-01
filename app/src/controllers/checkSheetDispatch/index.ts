@@ -1,7 +1,7 @@
 import { type Context, Hono } from 'hono'
 import type { AuthenticatedEnv } from '@/context/types'
 import { handleError } from '@/handlers/errors'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import type { CheckSheetDispatchService } from '@/services/checkSheetDispatch'
 import { DispatchInputError } from '@/services/checkSheetDispatch/errors'
 import type { DispatchCreateInput, DispatchCreatePage } from '@/services/checkSheetDispatch/types'
@@ -33,13 +33,13 @@ export function checkSheetDispatchController(
   // 配布の入力エラーは、入力値と理由を添えてフォームを再表示する。
   app.onError(async (error, c): Promise<Response> => {
     if (error instanceof DispatchFormError) {
-      c.status(httpStatus.badRequest)
+      c.status(HttpStatus.BadRequest)
       return renderForm(c, error.checkSheetId, error.form, error.message)
     }
     const checkSheetId: string | undefined = c.req.param('checkSheetId')
     if (error instanceof DispatchInputError && checkSheetId) {
       const body: Record<string, unknown> = await c.req.parseBody({ all: true })
-      c.status(httpStatus.badRequest)
+      c.status(HttpStatus.BadRequest)
       return renderForm(c, checkSheetId, readDispatchCreateForm(body), error.message)
     }
     return handleError(error, c)
@@ -59,7 +59,7 @@ export function checkSheetDispatchController(
       const { checkSheetId } = c.req.valid('param')
       const input: DispatchCreateInput = c.req.valid('form')
       await service.create(checkSheetId, input, c.var.currentUser)
-      return c.redirect(`/checkSheet/runs/${checkSheetId}`, httpStatus.seeOther)
+      return c.redirect(`/checkSheet/runs/${checkSheetId}`, HttpStatus.SeeOther)
     },
   )
 

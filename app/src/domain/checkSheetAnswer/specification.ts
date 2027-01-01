@@ -2,7 +2,6 @@ export type AnswerContent = { selectedOptionId: string | null; text: string | nu
 
 export type AnswerQuestion = {
   answerType: 'TEXT' | 'SINGLE_CHOICE'
-  required: boolean
   options: { id: string; commentMode: 'NONE' | 'OPTIONAL' | 'REQUIRED' }[]
 }
 
@@ -14,12 +13,12 @@ export function getAnswerError(question: AnswerQuestion, answer: AnswerContent):
       return 'この設問は自由記述で回答してください。'
     }
     // biome-ignore lint/security/noSecrets: 利用者に表示する日本語の文言。
-    return question.required && !answer.text ? '回答を入力してください。' : null
+    return answer.text ? null : '回答を入力してください。'
   }
 
   if (answer.selectedOptionId === null) {
     // biome-ignore lint/security/noSecrets: 利用者に表示する日本語の文言。
-    return question.required || answer.text ? '選択肢を選んでください。' : null
+    return '選択肢を選んでください。'
   }
 
   const option = question.options.find(({ id }) => id === answer.selectedOptionId)

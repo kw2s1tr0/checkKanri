@@ -1,6 +1,6 @@
 import { type Context, Hono } from 'hono'
 import type { StatusCode } from 'hono/utils/http-status'
-import { httpStatus } from '@/http/status'
+import { HttpStatus } from '@/http/status'
 import { BadRequestView } from '@/views/errors/400'
 import { NotFoundView } from '@/views/errors/404'
 import { InternalServerErrorView } from '@/views/errors/500'
@@ -12,20 +12,20 @@ export function errorPageController(): Hono {
 
   // URLや入力内容の確認を促す画面を400で返す。
   app.get('/400', (c: Context): Response => {
-    c.status(httpStatus.badRequest)
+    c.status(HttpStatus.BadRequest)
     // biome-ignore lint/security/noSecrets: 利用者に表示する日本語の文言。
     return c.render(BadRequestView(), { title: 'リクエストを処理できません' })
   })
 
   // ページが見つからないときの案内を404で返す。
   app.get('/404', (c: Context): Response => {
-    c.status(httpStatus.notFound)
+    c.status(HttpStatus.NotFound)
     return c.render(NotFoundView(), { title: 'ページが見つかりません' })
   })
 
   // サーバーエラー時の案内を500で返す。
   app.get('/500', (c: Context): Response => {
-    c.status(httpStatus.internalServerError)
+    c.status(HttpStatus.InternalServerError)
     // biome-ignore lint/security/noSecrets: 利用者に表示する日本語の文言。
     return c.render(InternalServerErrorView(), { title: 'サーバーでエラーが発生しました' })
   })

@@ -16,15 +16,14 @@ import {
   createCheckSheetRepository,
   createCheckSheetWriteRepository,
 } from '@/repositories/checkSheet'
-import { createCheckSheetAccessRepository } from '@/repositories/checkSheetAccess'
+import {
+  type CheckSheetAccessRepository,
+  createCheckSheetAccessRepository,
+} from '@/repositories/checkSheetAccess'
 import { createCheckSheetAnswerRepository } from '@/repositories/checkSheetAnswer'
 import { createCheckSheetDispatchRepository } from '@/repositories/checkSheetDispatch'
 import { createUserRepository } from '@/repositories/user'
 import { type CheckSheetService, createCheckSheetService } from '@/services/checkSheet'
-import {
-  type CheckSheetAccessService,
-  createCheckSheetAccessService,
-} from '@/services/checkSheetAccess'
 import {
   type CheckSheetAnswerService,
   createCheckSheetAnswerService,
@@ -46,19 +45,18 @@ export function createApp(): Hono {
   const db: Sql = postgres(process.env.DATABASE_URL ?? '')
   const checkSheetRepository = createCheckSheetRepository(db)
   const userRepository = createUserRepository(db)
-  const accessService: CheckSheetAccessService = createCheckSheetAccessService(
-    createCheckSheetAccessRepository(db),
-  )
+  const accessRepository: CheckSheetAccessRepository = createCheckSheetAccessRepository(db)
   const dispatchService: CheckSheetDispatchService = createCheckSheetDispatchService(
     checkSheetRepository,
     createCheckSheetDispatchRepository(db),
     userRepository,
-    accessService,
+    accessRepository,
   )
   const checkSheetService: CheckSheetService = createCheckSheetService(
     checkSheetRepository,
     createCheckSheetWriteRepository(db),
     userRepository,
+    accessRepository,
   )
   const answerService: CheckSheetAnswerService = createCheckSheetAnswerService(
     createCheckSheetAnswerRepository(db),
@@ -109,11 +107,8 @@ export function createApp(): Hono {
 
   // 配布と回答の専用ルートを先に登録し、そのあとで実行IDを受ける詳細ルートを登録する。
   app.route('/checkSheet/dispatches', checkSheetDispatchController(dispatchService))
-  app.route(
-    '/checkSheet/answers',
-    checkSheetAnswerController(answerService, checkSheetService, accessService),
-  )
-  app.route('/checkSheet', checkSheetController(checkSheetService, accessService))
+  app.route('/checkSheet/answers', checkSheetAnswerController(answerService, checkSheetService))
+  app.route('/checkSheet', checkSheetController(checkSheetService))
 
   return app
 }

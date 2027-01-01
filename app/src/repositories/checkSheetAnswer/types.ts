@@ -4,6 +4,7 @@ export type AnswerRunRecord = {
   id: string
   dispatchId: string
   status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
+  startsAt: Date
   dueAt: Date | null
 }
 
@@ -14,7 +15,6 @@ export type AnswerQuestionRecord = {
   parentId: string | null
   label: string
   answerType: 'TEXT' | 'SINGLE_CHOICE'
-  required: boolean
 }
 
 export type AnswerOptionRecord = {

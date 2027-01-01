@@ -1,27 +1,46 @@
 export type DispatchFormChoiceView = { id: string; name: string }
 
-export type DispatchFormViewValues = {
+export type DispatchUserChoiceView = DispatchFormChoiceView & { employeeCode: string | null }
+
+export type DispatchOrganizationView = DispatchFormChoiceView & {
+  code: string
+  parentId: string | null
+  path: string[]
+  roleIds: string[]
+}
+
+export type DispatchNodeView = {
+  key: string
+  parentKey: string
+  type: string
+  label: string
+  answerType: string
+  choices: string
+  optionalChoices: string
+  requiredChoices: string
+}
+
+export type DispatchStageView = {
   name: string
-  dueAt: string
+  type: string
   userIds: string[]
   organizationIds: string[]
-  questions: {
-    label: string
-    section: string
-    answerType: string
-    required: string
-    choices: string
-    optionalChoices: string
-    requiredChoices: string
-  }[]
-  stages: { name: string; memberIds: string[]; roleId: string }[]
+  roleId: string
+}
+
+export type DispatchFormViewValues = {
+  name: string
+  startsAt: string
+  dueAt: string
+  nodes: DispatchNodeView[]
+  stages: DispatchStageView[]
 }
 
 export type DispatchCreateViewProps = {
   checkSheetId: string
   sheetName: string
-  users: DispatchFormChoiceView[]
-  organizations: DispatchFormChoiceView[]
+  users: DispatchUserChoiceView[]
+  organizations: DispatchOrganizationView[]
   roles: DispatchFormChoiceView[]
   values?: DispatchFormViewValues
   error?: string

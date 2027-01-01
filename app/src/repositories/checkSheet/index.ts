@@ -81,7 +81,8 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
     async findRuns(checkSheetId: string): Promise<CheckSheetRunListRow[]> {
       const records = await db<CheckSheetRunListRow[]>`
         SELECT run.id, dispatch.name AS "dispatchName",
-               COALESCE(target_user.name, target_org.name) AS "targetName", run.status
+               COALESCE(target_user.name, target_org.name) AS "targetName",
+               run.status, dispatch.starts_at AS "startsAt"
         FROM check_sheet_runs AS run
         JOIN check_sheet_dispatches AS dispatch ON dispatch.id = run.dispatch_id
         LEFT JOIN users AS target_user ON target_user.id = run.target_user_id
@@ -98,6 +99,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
         SELECT sheet.id AS "checkSheetId", sheet.name AS "sheetName",
                dispatch.name AS "dispatchName",
                run.status,
+               dispatch.starts_at AS "startsAt",
                dispatch.due_at AS "dueAt"
         FROM check_sheet_runs AS run
         JOIN check_sheet_dispatches AS dispatch ON dispatch.id = run.dispatch_id
@@ -111,7 +113,7 @@ export function createCheckSheetRepository(db: Sql): CheckSheetRepository {
     async findItems(runId: string, parentId?: string): Promise<CheckSheetItem[]> {
       const records = await db<CheckSheetItem[]>`
         SELECT item.id, item.question AS label, item.node_type AS type,
-               item.answer_type AS "answerType", item.required,
+               item.answer_type AS "answerType",
                parent.parent_id AS "parentParentId"
         FROM check_sheet_runs AS run
         JOIN check_sheet_questions AS item

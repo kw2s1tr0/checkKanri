@@ -16,6 +16,7 @@ export type CheckSheetRun = {
   sheetName: string
   dispatchName: string
   status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
+  startsAt: Date
   /** 配布の共通締切。未設定なら `null`。 */
   dueAt: Date | null
 }
@@ -25,6 +26,7 @@ export type CheckSheetRunListRow = {
   dispatchName: string
   targetName: string | null
   status: CheckSheetRun['status']
+  startsAt: Date
 }
 
 export type CheckSheetItem = {
@@ -32,7 +34,6 @@ export type CheckSheetItem = {
   label: string
   type: 'SECTION' | 'QUESTION'
   answerType: 'TEXT' | 'SINGLE_CHOICE' | null
-  required: boolean
   /** 表示中の階層から一つ上に戻るための項目 ID。シート直下に戻る場合は `null`。 */
   parentParentId: string | null
 }

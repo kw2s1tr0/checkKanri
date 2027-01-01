@@ -2,6 +2,7 @@ import type { CheckSheetStage } from '../checkSheetStage/entity'
 
 type RunState = {
   status: 'DRAFT' | 'IN_PROGRESS' | 'COMPLETED'
+  startsAt: Date
   dueAt: Date | null
   stages: readonly CheckSheetStage[]
 }
@@ -17,11 +18,19 @@ export class CheckSheetRun {
     this.state = state
   }
 
-  /** 実行が進行中で締切に達していない場合、進行中の工程の ID を返す。 */
+  /** 配布の開始日時より前の実行を、表示上は開始前とする。 */
+  static getStatusAt(
+    { status, startsAt }: Pick<RunState, 'status' | 'startsAt'>,
+    now: Date,
+  ): RunState['status'] | 'SCHEDULED' {
+    return status === 'IN_PROGRESS' && now < startsAt ? 'SCHEDULED' : status
+  }
+
+  /** 配布の開始から締切まで、実行が進行中の場合に工程の ID を返す。 */
   getEditableStageIds(now: Date): string[] {
-    const { status, dueAt, stages } = this.state
+    const { dueAt, stages } = this.state
     const withinDeadline: boolean = dueAt === null || now.getTime() < dueAt.getTime()
-    if (status !== 'IN_PROGRESS' || !withinDeadline) {
+    if (CheckSheetRun.getStatusAt(this.state, now) !== 'IN_PROGRESS' || !withinDeadline) {
       return []
     }
 
