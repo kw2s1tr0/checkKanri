@@ -26,6 +26,7 @@ export function loginController(
     return c.render(LoginView(props), { title: 'デモログイン' })
   }
 
+  // デモユーザーの選択に不備があれば、理由をログイン画面に表示する。
   app.onError((error, c): Response | Promise<Response> => {
     if (error instanceof DemoLoginFormError) {
       c.status(httpStatus.badRequest)
@@ -34,8 +35,10 @@ export function loginController(
     return handleError(error, c)
   })
 
+  // ログインに使えるデモユーザーを表示する。
   app.get('/dev/login', (c): Promise<Response> => renderLogin(c))
 
+  // 選ばれたデモユーザーのセッションを発行し、チェックシート一覧へ移動する。
   app.post('/dev/login', async (c): Promise<Response> => {
     const body: Record<string, unknown> = await c.req.parseBody({ all: true })
     const form: DemoLoginForm = validateDemoLoginForm(body)
@@ -53,6 +56,7 @@ export function loginController(
     return c.redirect('/checkSheet/list', httpStatus.seeOther)
   })
 
+  // セッションとCookieを削除し、デモログイン画面へ戻る。
   app.post('/logout', (c): Response => {
     const token: string | undefined = getSessionToken(c)
     if (token) {

@@ -6,6 +6,7 @@
 - 機能ごとにディレクトリを分け、実装と公開インターフェースは `index.ts`、各層のデータ型はその層の `types.ts`、Zod スキーマは Controller の `validation.ts` に置く。ドメインではエンティティを `entity.ts`、作成可否などの条件を `specification.ts` に置く。
 - Service や View に渡すデータは、その層の型を付けた変数として組み立てる。型付きの SQL 結果など、その場で型が明確な箇所は既存の書き方に合わせる。
 - メソッドや名前付きの関数には、目的や利用時に知っておくべき条件を JSDoc で書く。インターフェースがあるメソッドの契約はインターフェースに書く。取得、判定、保存など複数の手順がある場合は、意味のまとまりごとに空行を入れ、そのブロックの目的が伝わる短いコメントを添える。
+- Controller のルート登録には、操作の目的と返す画面や遷移先を短く書く。`app.ts` では公開ルートと認証後のルートの境界や、登録順に意味がある箇所をコメントで示す。
 - Lint とフォーマットには Biome を使う。`app/` で `pnpm lint`、`pnpm format`、`pnpm check` を実行できる。
 - 変数名から役割が分かるよう、Repository や Service の依存には `repository`、`service` を含める。取得したレコードや保存用の値には `record`、一覧には `records` を含める。複数の値がある場合は `userRepository`、`answerService`、`stageRecords` のように対象も付ける。
 

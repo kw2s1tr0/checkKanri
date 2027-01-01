@@ -30,6 +30,7 @@ export function checkSheetDispatchController(
     return c.render(DispatchCreateView(viewProps), { title: '配布を作成' })
   }
 
+  // 配布の入力エラーは、入力値と理由を添えてフォームを再表示する。
   app.onError(async (error, c): Promise<Response> => {
     if (error instanceof DispatchFormError) {
       c.status(httpStatus.badRequest)
@@ -44,9 +45,12 @@ export function checkSheetDispatchController(
     return handleError(error, c)
   })
 
+  // 配布権限を確認し、指定のシートの配布フォームを表示する。
   app.get('/:checkSheetId/new', validateDispatchParams, (c) =>
     renderForm(c, c.req.valid('param').checkSheetId),
   )
+
+  // 配布内容を検証して登録し、そのシートの実行一覧へ移動する。
   app.post(
     '/:checkSheetId',
     validateDispatchParams,

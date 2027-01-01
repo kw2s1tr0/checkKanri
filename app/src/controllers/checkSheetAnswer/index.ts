@@ -63,6 +63,7 @@ export function checkSheetAnswerController(
     return c.render(CheckSheetRunView(viewProps), { title: page.sheetName })
   }
 
+  // 回答や工程完了の入力エラーは、該当する設問に表示する。
   app.onError((error, c): Response | Promise<Response> => {
     if (error instanceof AnswerInputError) {
       return renderInvalid(c, error)
@@ -70,6 +71,7 @@ export function checkSheetAnswerController(
     return handleError(error, c)
   })
 
+  // 指定工程の回答を保存し、同じ工程の同じ設問に戻る。
   app.post(
     '/:runId/questions/:questionId',
     validateSaveAnswerParams,
@@ -94,6 +96,7 @@ export function checkSheetAnswerController(
     },
   )
 
+  // 指定工程を完了し、実行の最上位の階層に戻る。
   app.post(
     '/:runId/stages/:stageId/complete',
     validateCompleteStageParams,

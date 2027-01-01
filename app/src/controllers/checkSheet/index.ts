@@ -54,6 +54,7 @@ export function checkSheetController(
     return c.render(CheckSheetCreateView(viewProps), { title: 'チェックシート作成' })
   }
 
+  // 作成時の入力エラーは、入力値と理由を添えてフォームを再表示する。
   app.onError(async (error, c): Promise<Response> => {
     if (error instanceof CheckSheetCreateFormError) {
       c.status(httpStatus.badRequest)
@@ -67,6 +68,7 @@ export function checkSheetController(
     return handleError(error, c)
   })
 
+  // ログインユーザーが閲覧できるチェックシートを一覧に表示する。
   app.get('/list', async (c): Promise<Response> => {
     const [sheets, authorization]: [CheckSheetListItem[], CheckSheetAccess] = await Promise.all([
       service.getSheetList(),
@@ -79,8 +81,10 @@ export function checkSheetController(
     return c.render(CheckSheetListView(viewProps), { title: 'チェックシート一覧' })
   })
 
+  // 全体管理者に、最初のチェックシート管理者を選べる作成フォームを表示する。
   app.get('/new', requireSystemAdmin, (c): Promise<Response> => renderCreateForm(c))
 
+  // 入力を検証してシートと最初の管理者を登録し、一覧に戻る。
   app.post('/', requireSystemAdmin, async (c): Promise<Response> => {
     const body: Record<string, unknown> = await c.req.parseBody({ all: true })
     const input: CheckSheetCreateInput = validateCheckSheetCreateForm(body)
@@ -88,6 +92,7 @@ export function checkSheetController(
     return c.redirect('/checkSheet/list', httpStatus.seeOther)
   })
 
+  // 指定のシートに属する実行のうち、閲覧権限があるものを表示する。
   app.get('/runs/:checkSheetId', validateCheckSheetRunListParams, async (c): Promise<Response> => {
     const { checkSheetId }: CheckSheetRunListParams = c.req.valid('param')
     const authorization: CheckSheetAccess = await accessService.getAccess(c.var.currentUser, {
@@ -110,6 +115,7 @@ export function checkSheetController(
     return c.render(CheckSheetRunListView(viewProps), { title: `${page.sheetName}の実行一覧` })
   })
 
+  // 実行の指定階層を表示する。HTMXでの階層移動では、差し替える左右の欄を返す。
   app.get(
     '/:runId/:nodeId?',
     validateCheckSheetParams,
